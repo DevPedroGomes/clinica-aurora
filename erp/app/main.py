@@ -57,10 +57,17 @@ from .store import (
 
 DURACOES_VALIDAS = {30, 45, 60}
 
-# Rate limit por IP nas rotas que mudam estado. Le o peer real que o Traefik
-# poe em x-real-ip; quem chega sem o header cai num balde comum em vez de
-# ganhar cota nova a cada requisicao.
+# Rate limit nas rotas que mudam estado, num balde por origem.
+#
+# De fora, o balde e o IP real que o Traefik poe em x-real-ip. Da rede interna
+# o agente e o MCP chegam sem esse header, e antes caiam todos no mesmo balde
+# "sem-ip": um cliente MCP em laco gastava as 60 escritas da janela e a gravacao
+# de qualquer visitante da pagina voltava 429. Agora a pagina tem um balde por
+# sessao (o agente ja limita por IP e a 3 escritas por conversa) e o MCP tem um
+# balde so dele, que um laco esgota sem tocar nos visitantes da pagina.
 ESCRITAS_POR_IP = 60
+ESCRITAS_POR_SESSAO_DA_PAGINA = 60
+ESCRITAS_DO_MCP = 60
 # Sessoes novas por IP, para quem chega de fora. Cada uma ocupa uma vaga da
 # origem `api`; sem teto, um laco de POST /sessions despejaria as sessoes de
 # quem esta explorando o /docs agora.
@@ -68,32 +75,44 @@ SESSOES_POR_IP = 10
 JANELA_S = 600
 
 
-class _TetoPorIp:
-    def __init__(self, limite: int, mensagem: str) -> None:
-        self.limite = limite
+class _Teto:
+    def __init__(self, mensagem: str) -> None:
         self.mensagem = mensagem
         self.hits: dict[str, deque[float]] = defaultdict(deque)
 
-    def __call__(self, request: Request) -> None:
-        ip = request.headers.get("x-real-ip") or "sem-ip"
+    def contar(self, chave: str, limite: int) -> None:
         agora = time.monotonic()
-        janela = self.hits[ip]
+        janela = self.hits[chave]
         while janela and agora - janela[0] > JANELA_S:
             janela.popleft()
         if not janela:
-            self.hits.pop(ip, None)  # nao deixa o dicionario crescer com IPs ociosos
-            janela = self.hits[ip]
-        if len(janela) >= self.limite:
+            self.hits.pop(
+                chave, None
+            )  # nao deixa o dicionario crescer com baldes ociosos
+            janela = self.hits[chave]
+        if len(janela) >= limite:
             raise HTTPException(429, self.mensagem)
         janela.append(agora)
 
 
-_teto_escritas = _TetoPorIp(
-    ESCRITAS_POR_IP, "Too many changes. Please wait a few minutes."
-)
-_teto_sessoes = _TetoPorIp(
-    SESSOES_POR_IP, "Too many sessions from this address. Please wait a few minutes."
-)
+_teto_escritas = _Teto("Too many changes. Please wait a few minutes.")
+_teto_sessoes = _Teto("Too many sessions from this address. Please wait a few minutes.")
+
+
+def balde_de_escrita(request: Request) -> tuple[str, int]:
+    """A chave do balde e o limite dele, pela origem de quem escreve."""
+    ip = request.headers.get("x-real-ip")
+    if ip:
+        return f"ip:{ip}", ESCRITAS_POR_IP
+    tenant = (request.headers.get("x-tenant-id") or "")[:64]
+    origem = store.origem(tenant)
+    if origem == "mcp":
+        return "origem:mcp", ESCRITAS_DO_MCP
+    if origem == "demo":
+        return f"sessao:{tenant}", ESCRITAS_POR_SESSAO_DA_PAGINA
+    # Interno sem origem conhecida: a resolucao do tenant ja recusa com 401, e
+    # este balde so existe para nao abrir cota nova a cada id inventado.
+    return "interno:outro", ESCRITAS_POR_IP
 
 
 # As dependencias sao FUNCOES de modulo, e nao as instancias acima. Com
@@ -102,11 +121,12 @@ _teto_sessoes = _TetoPorIp(
 # globais, entao `Request` virava um parametro de query obrigatorio: toda escrita
 # respondia 422 e o /openapi.json, 500 (27/09 a 14/10). Ver tests/test_erp_escrita.py.
 def _limitar(request: Request) -> None:
-    _teto_escritas(request)
+    _teto_escritas.contar(*balde_de_escrita(request))
 
 
 def _limitar_sessoes(request: Request) -> None:
-    _teto_sessoes(request)
+    ip = request.headers.get("x-real-ip") or "sem-ip"
+    _teto_sessoes.contar(f"ip:{ip}", SESSOES_POR_IP)
 
 
 def _interno(request: Request) -> bool:
@@ -137,6 +157,35 @@ app = FastAPI(
     docs_url="/docs",
     openapi_url="/openapi.json",
 )
+
+
+def _mapa_de_hosts(bruto: str) -> dict[str, str]:
+    """`antigo=novo,antigo2=novo2` vira {antigo: novo}. Vazio desliga."""
+    mapa: dict[str, str] = {}
+    for par in bruto.split(","):
+        antigo, _, novo = par.strip().partition("=")
+        if antigo and novo:
+            mapa[antigo.strip().lower()] = novo.strip().lower()
+    return mapa
+
+
+# Migracao de dominio (INF-02): desligada ate o dono por no `.env` da VPS
+# `ERP_REDIRECIONAR_HOSTS=aurora-erp.pgdev.com.br=aurora-erp.gomio.com.br`.
+# O agente e o MCP chamam `erp:8080` pela rede interna e nunca casam aqui.
+REDIRECIONAR_HOSTS = _mapa_de_hosts(os.getenv("REDIRECIONAR_HOSTS", ""))
+
+
+@app.middleware("http")
+async def _dominio_antigo(request: Request, call_next):  # type: ignore[no-untyped-def]
+    host = request.headers.get("host", "").split(":")[0].lower()
+    destino = REDIRECIONAR_HOSTS.get(host)
+    if destino is None:
+        resposta: Response = await call_next(request)
+        return resposta
+    url = request.url.replace(scheme="https", netloc=destino)
+    codigo = 301 if request.method in ("GET", "HEAD") else 308
+    return RedirectResponse(str(url), status_code=codigo)
+
 
 app.add_middleware(
     CORSMiddleware,

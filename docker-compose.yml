@@ -12,7 +12,9 @@ services:
     container_name: aurora-erp
     restart: unless-stopped
     environment:
-      ERP_CORS_ORIGINS: "https://aurora.pgdev.com.br"
+      ERP_CORS_ORIGINS: "https://aurora.gomio.com.br,https://aurora.pgdev.com.br"
+      # 301 do host antigo (INF-02), vazio ate o dono ligar no .env da VPS.
+      REDIRECIONAR_HOSTS: "${ERP_REDIRECIONAR_HOSTS:-}"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=4).status == 200 else 1)"]
       interval: 30s
@@ -40,6 +42,15 @@ services:
       - "traefik.http.routers.aurora-erp.tls=true"
       - "traefik.http.routers.aurora-erp.tls.certresolver=letsencrypt"
       - "traefik.http.routers.aurora-erp.middlewares=aurora-erp-security@docker"
+      - "traefik.http.routers.aurora-erp.service=aurora-erp"
+      # Host novo (INF-02) num router proprio: se o certificado dele demorar,
+      # o host antigo segue com o dele.
+      - "traefik.http.routers.aurora-erp-gomio.entrypoints=https"
+      - "traefik.http.routers.aurora-erp-gomio.rule=Host(`aurora-erp.gomio.com.br`)"
+      - "traefik.http.routers.aurora-erp-gomio.tls=true"
+      - "traefik.http.routers.aurora-erp-gomio.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.aurora-erp-gomio.middlewares=aurora-erp-security@docker"
+      - "traefik.http.routers.aurora-erp-gomio.service=aurora-erp"
       - "traefik.http.services.aurora-erp.loadbalancer.server.port=8080"
       - "traefik.http.middlewares.aurora-erp-security.headers.stsSeconds=31536000"
       - "traefik.http.middlewares.aurora-erp-security.headers.stsIncludeSubdomains=true"
@@ -91,6 +102,13 @@ services:
       - "traefik.http.routers.aurora.tls=true"
       - "traefik.http.routers.aurora.tls.certresolver=letsencrypt"
       - "traefik.http.routers.aurora.middlewares=aurora-security@docker"
+      - "traefik.http.routers.aurora.service=aurora"
+      - "traefik.http.routers.aurora-gomio.entrypoints=https"
+      - "traefik.http.routers.aurora-gomio.rule=Host(`aurora.gomio.com.br`)"
+      - "traefik.http.routers.aurora-gomio.tls=true"
+      - "traefik.http.routers.aurora-gomio.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.aurora-gomio.middlewares=aurora-security@docker"
+      - "traefik.http.routers.aurora-gomio.service=aurora"
       - "traefik.http.services.aurora.loadbalancer.server.port=8080"
       - "traefik.http.middlewares.aurora-security.headers.stsSeconds=31536000"
       - "traefik.http.middlewares.aurora-security.headers.stsIncludeSubdomains=true"
@@ -130,7 +148,7 @@ services:
       # `:*` NAO e decoracao: a comparacao do SDK e exata, e `127.0.0.1` sozinho
       # nao casa com `127.0.0.1:8080`. O host publico vai sem porta porque o
       # Traefik encaminha assim no 443.
-      MCP_ALLOWED_HOSTS: "aurora.pgdev.com.br,127.0.0.1:*,localhost:*"
+      MCP_ALLOWED_HOSTS: "aurora.gomio.com.br,aurora.pgdev.com.br,127.0.0.1:*,localhost:*"
     healthcheck:
       test: ["CMD", "python", "/app/mcpsrv/healthcheck.py"]
       interval: 30s
@@ -159,6 +177,16 @@ services:
       - "traefik.http.routers.aurora-mcp.tls=true"
       - "traefik.http.routers.aurora-mcp.tls.certresolver=letsencrypt"
       - "traefik.http.routers.aurora-mcp.middlewares=aurora-mcp-security@docker"
+      - "traefik.http.routers.aurora-mcp.service=aurora-mcp"
+      # O /mcp do host antigo nao recebe 301: cliente MCP manda POST e nao segue
+      # redirecionamento. Os dois hosts atendem o MCP ate o antigo ser desligado.
+      - "traefik.http.routers.aurora-mcp-gomio.entrypoints=https"
+      - "traefik.http.routers.aurora-mcp-gomio.rule=Host(`aurora.gomio.com.br`) && PathPrefix(`/mcp`)"
+      - "traefik.http.routers.aurora-mcp-gomio.priority=100"
+      - "traefik.http.routers.aurora-mcp-gomio.tls=true"
+      - "traefik.http.routers.aurora-mcp-gomio.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.aurora-mcp-gomio.middlewares=aurora-mcp-security@docker"
+      - "traefik.http.routers.aurora-mcp-gomio.service=aurora-mcp"
       - "traefik.http.services.aurora-mcp.loadbalancer.server.port=8080"
       - "traefik.http.middlewares.aurora-mcp-security.headers.stsSeconds=31536000"
       - "traefik.http.middlewares.aurora-mcp-security.headers.stsIncludeSubdomains=true"

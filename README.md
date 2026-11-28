@@ -4,7 +4,7 @@
 
 A scheduling agent that writes to a separate clinic ERP over HTTP. The clinic, the patients and the ERP are fictional.
 
-Demo: <https://aurora.pgdev.com.br> (Portuguese by default, `?lang=en` for English). ERP API: <https://aurora-erp.pgdev.com.br/docs>. MCP endpoint: `https://aurora.pgdev.com.br/mcp`.
+Demo: <https://aurora.gomio.com.br> (Portuguese by default, `?lang=en` for English). ERP API: <https://aurora-erp.gomio.com.br/docs>. MCP endpoint: `https://aurora.gomio.com.br/mcp`. The old `pgdev.com.br` hosts keep working during the move.
 
 ## What this proves
 
