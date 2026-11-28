@@ -233,7 +233,7 @@ def test_health_nao_conta_quanto_sobrou_do_teto(api):
     quanto falta para derrubar a demo do dia.
     """
     corpo = cliente(api).get("/health").json()
-    assert set(corpo) == {"status", "model", "agente"}
+    assert set(corpo) == {"status", "model", "agente", "demo"}
 
 
 def test_schema_da_api_interna_nao_fica_publico(api):
@@ -346,12 +346,28 @@ def test_estado_com_erp_inalcancavel_responde_503(api, metodo, caminho, rota):
 
 def test_vitrine_tira_contato_e_links_do_site(api):
     r = cliente(api).get("/?vitrine=1")
-    assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
-    baixo = r.text.lower()
-    for termo in ("gomio.com.br", "whatsapp", "wa.me", "mailto:", "tel:", "linkedin"):
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+    # A própria Aurora mora num subdomínio de gomio.com.br desde o INF-02; o que
+    # não pode sobrar é link para o site e para as outras demos.
+    baixo = (
+        r.text.lower()
+        .replace("aurora-erp.gomio.com.br", "")
+        .replace("aurora.gomio.com.br", "")
+    )
+    # "WhatsApp" aparece como o canal que o cliente recebe; contato não:
+    # nenhum link para conversa, e-mail, telefone ou perfil.
+    for termo in (
+        "gomio.com.br",
+        "wa.me",
+        "api.whatsapp",
+        "mailto:",
+        "tel:",
+        "linkedin",
+    ):
         assert termo not in baixo, termo
     assert 'class="fim' not in r.text and 'id="idioma"' in r.text
-    assert 'class="marca"' in r.text and "aurora-erp.pgdev.com.br/docs" in r.text
+    assert 'class="marca"' in r.text
+    assert 'href="https://aurora-erp.gomio.com.br/docs"' in r.text
 
 
 def test_sem_vitrine_a_pagina_fica_igual(api):
@@ -361,3 +377,143 @@ def test_sem_vitrine_a_pagina_fica_igual(api):
             'href="https://gomio.com.br/demonstracoes"' in r.text
             and 'class="fim' in r.text
         )
+
+
+# --- teto por IP e aviso ao dono (auditoria de 27/11, S2) ------------------------
+
+
+def test_teto_por_ip_corta_o_endereco_e_nao_a_demo(api, monkeypatch):
+    # Dois turnos de US$ 0,01 por IP; o teto do dia (US$ 0,03) ainda tem folga.
+    monkeypatch.setattr(api, "TETO_POR_IP", 20_000)
+    c = cliente(api)
+    um = {"x-real-ip": "203.0.113.7"}
+    assert c.post("/api/chat", json={"mensagem": "a"}, headers=um).status_code == 200
+    assert c.post("/api/chat", json={"mensagem": "b"}, headers=um).status_code == 200
+    r = c.post("/api/chat", json={"mensagem": "c"}, headers=um)
+    assert r.status_code == 429 and r.headers["x-aurora-motivo"] == "teto_ip"
+    outro = {"x-real-ip": "198.51.100.4"}
+    assert (
+        cliente(api)
+        .post("/api/chat", json={"mensagem": "d"}, headers=outro)
+        .status_code
+        == 200
+    )
+
+
+def test_teto_por_ip_conta_o_gasto_real(api, monkeypatch):
+    # O turno barato devolve a diferença da reserva também no balde do IP.
+    monkeypatch.setattr(api, "TETO_POR_IP", 20_000)
+    api.agente.custo_por_turno = 1_000
+    c = cliente(api)
+    cab = {"x-real-ip": "203.0.113.7"}
+    for _ in range(3):
+        assert (
+            c.post("/api/chat", json={"mensagem": "a"}, headers=cab).status_code == 200
+        )
+    assert api._gasto_ip["203.0.113.7"] == 3_000
+
+
+def test_teto_diario_avisa_o_dono_pelo_health_e_pelo_log(api, caplog):
+    c = cliente(api)
+    assert c.get("/health").json()["demo"] == "ok"
+    for _ in range(3):
+        assert c.post("/api/chat", json={"mensagem": "oi"}).status_code == 200
+    with caplog.at_level("WARNING", logger="aurora.api"):
+        for _ in range(2):
+            assert c.post("/api/chat", json={"mensagem": "oi"}).status_code == 503
+    # O monitor do HQ procura `"demo":"ok"`: sem a palavra, ele alarma.
+    corpo = c.get("/health").json()
+    assert corpo["demo"] == "teto_diario" and corpo["status"] == "ok"
+    avisos = [r for r in caplog.records if "teto_diario_atingido" in r.getMessage()]
+    assert len(avisos) == 1  # um aviso por dia, não um por visitante barrado
+
+
+def test_ip_cortado_vai_para_o_log_sem_o_endereco(api, monkeypatch, caplog):
+    monkeypatch.setattr(api, "TETO_POR_IP", 10_000)
+    c = cliente(api)
+    cab = {"x-real-ip": "203.0.113.7"}
+    c.post("/api/chat", json={"mensagem": "a"}, headers=cab)
+    with caplog.at_level("WARNING", logger="aurora.api"):
+        c.post("/api/chat", json={"mensagem": "b"}, headers=cab)
+    texto = " ".join(r.getMessage() for r in caplog.records)
+    assert "teto_por_ip_atingido" in texto and "203.0.113.7" not in texto
+
+
+def test_health_sem_conversa_depois_do_restart_nao_alarma(api):
+    corpo = cliente(api).get("/health").json()
+    assert corpo["agente"] == "sem_dados" and corpo["demo"] == "ok"
+
+
+def test_health_com_provedor_fora_alarma(api):
+    api.agente.saude.registrar_falha("provider_billing")
+    assert cliente(api).get("/health").json()["demo"] == "provedor"
+
+
+# --- a agenda chega com a página ----------------------------------------------------
+
+
+def test_pagina_ja_vem_com_a_agenda_da_sessao(api):
+    agenda = {
+        "down": False,
+        "consultas": [{"id": "cons_1", "paciente_nome": "Ana </script>"}],
+    }
+    c = cliente(api)
+    with respx.mock:
+        rota = respx.get(f"{ERP}/admin/estado").mock(
+            return_value=httpx.Response(200, json=agenda)
+        )
+        r = c.get("/")
+        c.get("/api/estado")
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+    assert '"id": "cons_1"' in r.text
+    # Um nome com </script> não fecha o bloco antes da hora.
+    assert "Ana \\u003c/script>" in r.text
+    # A página abriu a sessão: a chamada seguinte cai no mesmo tenant.
+    tenants = {chamada.request.headers["X-Tenant-Id"] for chamada in rota.calls}
+    assert len(tenants) == 1
+
+
+def test_pagina_sobe_mesmo_com_o_erp_fora(api):
+    with respx.mock:
+        respx.get(f"{ERP}/admin/estado").mock(side_effect=httpx.ConnectError("x"))
+        r = cliente(api).get("/")
+    assert r.status_code == 200
+    assert '<script id="estado-inicial" type="application/json">null</script>' in r.text
+
+
+def test_head_na_pagina_nao_abre_sessao(api):
+    r = cliente(api).head("/")
+    assert r.status_code == 200 and not api._sessoes
+
+
+# --- migração de domínio (INF-02) ---------------------------------------------------
+
+
+def test_host_antigo_redireciona_com_a_query(api, monkeypatch):
+    monkeypatch.setattr(
+        api, "REDIRECIONAR_HOSTS", {"aurora.pgdev.com.br": "aurora.gomio.com.br"}
+    )
+    antigo = TestClient(api.app, base_url="https://aurora.pgdev.com.br")
+    r = antigo.get("/?lang=en", follow_redirects=False)
+    assert r.status_code == 301
+    assert r.headers["location"] == "https://aurora.gomio.com.br/?lang=en"
+    # POST mantém o método: 308, não 301.
+    r = antigo.post("/api/reset", follow_redirects=False)
+    assert r.status_code == 308
+
+
+def test_host_novo_e_rede_interna_nao_redirecionam(api, monkeypatch):
+    monkeypatch.setattr(
+        api, "REDIRECIONAR_HOSTS", {"aurora.pgdev.com.br": "aurora.gomio.com.br"}
+    )
+    novo = TestClient(api.app, base_url="https://aurora.gomio.com.br")
+    assert novo.get("/health", follow_redirects=False).status_code == 200
+    interno = TestClient(api.app, base_url="http://127.0.0.1:8080")
+    assert interno.get("/health", follow_redirects=False).status_code == 200
+
+
+def test_mapa_de_hosts_ignora_lixo():
+    import src.api as mod
+
+    assert mod._mapa_de_hosts("") == {}
+    assert mod._mapa_de_hosts(" A.com = b.com ,sem-par, =x") == {"a.com": "b.com"}
