@@ -1,19 +1,16 @@
 """Sinal de vida do servidor MCP.
 
-Um GET simples em /mcp responde 406: o protocolo exige cabecalhos de Accept que
-este check nao manda. Isso e proposital e util — 406 e resposta DO APP, entao
-distingue "processo de pe" de "processo morto", que e tudo o que um healthcheck
-precisa saber. Qualquer status HTTP conta como vivo; so erro de conexao mata.
+Bate em `/health`, e nunca em `/mcp`: todo GET sem `Mcp-Session-Id` em `/mcp` abre
+uma sessao nova no SDK, inclusive o que responde 406, e ela nunca e encerrada. A
+cada 30 s isso somava ~42 KB por checagem e derrubou o container por memoria.
 """
 
 import sys
-import urllib.error
 import urllib.request
 
 try:
-    urllib.request.urlopen("http://127.0.0.1:8080/mcp", timeout=4)
-except urllib.error.HTTPError:
-    pass  # respondeu, logo esta vivo
+    with urllib.request.urlopen("http://127.0.0.1:8080/health", timeout=4) as r:
+        vivo = r.status == 200
 except Exception:
-    sys.exit(1)
-sys.exit(0)
+    vivo = False
+sys.exit(0 if vivo else 1)

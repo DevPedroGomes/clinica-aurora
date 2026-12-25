@@ -38,7 +38,7 @@ COPY agent/src/i18n.py ./agent/src/i18n.py
 USER appuser
 EXPOSE 8080
 
-# Ver mcpsrv/healthcheck.py para o porque de 406 contar como vivo.
+# Ver mcpsrv/healthcheck.py para o porque de bater em /health e nao em /mcp.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD ["python", "/app/mcpsrv/healthcheck.py"]
 
