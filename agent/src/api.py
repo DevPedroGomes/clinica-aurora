@@ -8,6 +8,7 @@ visitante e não prova nada.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import os
@@ -22,7 +23,7 @@ from typing import Annotated
 
 import httpx
 from fastapi import Cookie, FastAPI, Header, HTTPException, Request, Response
-from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import budget
@@ -42,6 +43,11 @@ RATE_POR_IP = 30  # mensagens por 10 minutos
 # de todo visitante que estava no meio de uma. Um visitante de verdade abre uma.
 NOVAS_SESSOES_POR_IP = 20
 JANELA_RATE = 600
+# Teto de gasto por IP, por dia UTC, dentro do teto diario global. Sem ele um
+# visitante so esgotava os US$ 3 do dia em menos de uma hora, e a demo ficava
+# fora para todo mundo ate a virada. Com US$ 0,60, sao precisos pelo menos cinco
+# enderecos para derrubar o dia.
+TETO_POR_IP = round(float(os.getenv("TETO_POR_IP_USD", "0.60")) * 1_000_000)
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
 
@@ -58,6 +64,37 @@ app = FastAPI(
     title="Clínica Aurora — demo", docs_url=None, redoc_url=None, openapi_url=None
 )
 agente = Agente()
+log_api = logging.getLogger("aurora.api")
+
+
+def _mapa_de_hosts(bruto: str) -> dict[str, str]:
+    """`antigo=novo,antigo2=novo2` vira {antigo: novo}. Vazio desliga."""
+    mapa: dict[str, str] = {}
+    for par in bruto.split(","):
+        antigo, _, novo = par.strip().partition("=")
+        if antigo and novo:
+            mapa[antigo.strip().lower()] = novo.strip().lower()
+    return mapa
+
+
+# Migracao de dominio (INF-02). O 301 fica desligado ate o dono por no `.env` da
+# VPS, por exemplo, `REDIRECIONAR_HOSTS=aurora.pgdev.com.br=aurora.gomio.com.br`,
+# depois de conferir que o certificado do host novo saiu. O `/mcp` do host
+# antigo nao passa por aqui: o Traefik o entrega ao container do MCP, que segue
+# atendendo os clientes ja configurados com o endereco velho.
+REDIRECIONAR_HOSTS = _mapa_de_hosts(os.getenv("REDIRECIONAR_HOSTS", ""))
+
+
+@app.middleware("http")
+async def _dominio_antigo(request: Request, call_next):  # type: ignore[no-untyped-def]
+    host = request.headers.get("host", "").split(":")[0].lower()
+    destino = REDIRECIONAR_HOSTS.get(host)
+    if destino is None:
+        return await call_next(request)
+    url = request.url.replace(scheme="https", netloc=destino)
+    # 301 so para leitura: num POST ele vira GET no caminho. 308 mantem o metodo.
+    codigo = 301 if request.method in ("GET", "HEAD") else 308
+    return RedirectResponse(str(url), status_code=codigo)
 
 
 @dataclass
@@ -109,6 +146,79 @@ def _janela(hits: dict[str, deque[float]], ip: str, limite: int, msg: str) -> No
 
 def _rate_limit(ip: str) -> None:
     _janela(_hits, ip, RATE_POR_IP, "Too many messages. Please wait a few minutes.")
+
+
+# Gasto do dia por IP, em micro-dolares. Em memoria: reiniciar o container zera
+# o de todo mundo, o que so acontece em deploy e erra para o lado do visitante.
+_gasto_ip: dict[str, int] = {}
+_gasto_dia = ""
+_avisados: set[str] = set()
+"""Avisos ja dados hoje: um por IP cortado e um pelo teto diario."""
+
+
+def _dia_utc() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+
+def _virar_o_dia() -> None:
+    global _gasto_dia
+    hoje = _dia_utc()
+    if hoje != _gasto_dia:
+        _gasto_dia = hoje
+        _gasto_ip.clear()
+        _avisados.clear()
+
+
+def _apelido(ip: str) -> str:
+    # O log nao guarda o IP: guarda um apelido estavel no dia, que basta para
+    # ver que foi o mesmo endereco.
+    return hashlib.sha256(f"{_gasto_dia}:{ip}".encode()).hexdigest()[:10]
+
+
+def _avisar(chave: str, mensagem: str, **campos: object) -> None:
+    """Uma linha de WARNING por evento por dia, no log que o servidor ja guarda."""
+    if chave in _avisados:
+        return
+    _avisados.add(chave)
+    log_api.warning(json.dumps({"evento": mensagem, **campos}, ensure_ascii=False))
+
+
+def _reservar_ip(ip: str, micros: int) -> None:
+    _virar_o_dia()
+    if _gasto_ip.get(ip, 0) + micros > TETO_POR_IP:
+        _avisar(f"ip:{ip}", "teto_por_ip_atingido", ip=_apelido(ip))
+        raise HTTPException(
+            429,
+            "This address reached today's usage limit for the demo.",
+            headers={"X-Aurora-Motivo": "teto_ip"},
+        )
+    _gasto_ip[ip] = _gasto_ip.get(ip, 0) + micros
+
+
+def _ajustar_ip(ip: str, delta: int) -> None:
+    _virar_o_dia()
+    if ip in _gasto_ip:
+        _gasto_ip[ip] = max(0, _gasto_ip[ip] + delta)
+
+
+def situacao_da_demo() -> str:
+    """O que o monitor do HQ le em `/health` para avisar o dono.
+
+    `ok` quando um visitante novo consegue conversar agora. Qualquer outro valor
+    e a demo fora para todo mundo, e o monitor de palavra-chave (`"demo":"ok"`)
+    alarma. Diz o motivo, nunca quanto sobrou: o saldo do teto numa rota aberta
+    contaria a um abusador quanto falta para derrubar o dia.
+    """
+    if budget.KILL_SWITCH:
+        return "pausada"
+    restante = budget.restante()
+    if restante is None:
+        return "estado_bloqueado"
+    if restante < budget.RESERVA_POR_TURNO:
+        return "teto_diario"
+    if agente.saude.resumo()["agente"] == "indisponivel":
+        return "provedor"
+    return "ok"
 
 
 def _sessao(sid: str | None, ip: str) -> tuple[str, Sessao]:
@@ -194,7 +304,16 @@ def health() -> dict[str, str | None]:
     # provedor, que é o que o "online" da tela nunca disse.
     # O motivo fino fica no log do servidor: numa rota aberta ele contaria a
     # qualquer um, por exemplo, que a conta do provedor ficou sem saldo.
-    return {"status": "ok", "model": MODEL, "agente": agente.saude.resumo()["agente"]}
+    #
+    # `demo` junta o que tira a demo do ar para todos (teto do dia, kill switch,
+    # provedor) numa palavra so. `sem_dados` depois de um restart conta como
+    # `ok`: o processo esta pronto, so ninguem conversou ainda.
+    return {
+        "status": "ok",
+        "model": MODEL,
+        "agente": agente.saude.resumo()["agente"],
+        "demo": situacao_da_demo(),
+    }
 
 
 @app.post("/api/chat")
@@ -212,8 +331,9 @@ async def chat(
     if len(mensagem) > MENSAGEM_MAX:
         raise HTTPException(400, f"Message too long (max {MENSAGEM_MAX} characters).")
 
-    _rate_limit(_ip(x_real_ip))
-    sid, sessao = _sessao(sid, _ip(x_real_ip))
+    ip = _ip(x_real_ip)
+    _rate_limit(ip)
+    sid, sessao = _sessao(sid, ip)
 
     # `locked()` e `acquire()` sem await no meio: em asyncio nada interleva
     # entre os dois, então isto é atômico. Checar aqui e adquirir lá dentro do
@@ -223,15 +343,20 @@ async def chat(
         raise HTTPException(409, "Still answering the previous one.")
     # Antes de pegar o lock: com ele preso, a sincronização não troca nada.
     _sincronizar_vista(sessao, x_aurora_vista)
-    await sessao.lock.acquire()
 
     # Reserva antes da chamada paga, porque o custo real só existe depois dela.
-    # A diferença volta na reconciliação, no `finally` abaixo.
+    # A diferença volta na reconciliação, no `finally` abaixo. Primeiro a do IP,
+    # que corta um endereço sem tirar a demo do ar para os outros.
     reserva = budget.RESERVA_POR_TURNO
+    _reservar_ip(ip, reserva)
+    await sessao.lock.acquire()
     try:
         budget.reservar(reserva)
     except budget.Bloqueado as exc:
+        _ajustar_ip(ip, -reserva)
         sessao.lock.release()
+        if exc.motivo == "teto_diario":
+            _avisar("teto_diario", "teto_diario_atingido", dia=_gasto_dia)
         raise HTTPException(
             503,
             headers={"X-Aurora-Motivo": exc.motivo},
@@ -264,7 +389,9 @@ async def chat(
             # que não chegou a chamar nada devolvia exatamente uma unidade,
             # sempre a mesma, porque a unidade era turno. Agora o dia é debitado
             # pelo que o `usage` disse que aconteceu, inclusive quando é zero.
-            budget.reconciliar(reserva, ctx.custo_micros - custo_antes)
+            gasto = ctx.custo_micros - custo_antes
+            budget.reconciliar(reserva, gasto)
+            _ajustar_ip(ip, gasto - reserva)
             sessao.lock.release()
             yield _sse(
                 "done",
@@ -295,24 +422,15 @@ async def estado(
     x_real_ip: Annotated[str | None, Header()] = None,
     x_aurora_vista: Annotated[str | None, Header()] = None,
 ):
-    """Espelho do ERP para o painel da direita. É o outro lado da integração."""
+    """Espelho do ERP para a agenda da página. É o outro lado da integração."""
     sid, sessao = _sessao(sid, _ip(x_real_ip))
     _sincronizar_vista(sessao, x_aurora_vista)
     # ERP inalcançável (container parado, rede caída) respondia 500 cru, e a
     # tela mostrava erro de console em vez de "sem resposta".
     try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            r = await client.get(
-                f"{ERP_URL}/admin/estado", headers={"X-Tenant-Id": sessao.tenant_id}
-            )
+        dados = await _estado_do_erp(sessao)
     except httpx.HTTPError as exc:
         raise HTTPException(503, ERP_INALCANCAVEL) from exc
-    dados = r.json()
-    dados["conversa"] = {
-        "estado": sessao.conversa.state.value,
-        "escritas": sessao.ctx.escritas_realizadas if sessao.ctx else 0,
-        "escalada": sessao.conversa.escalation_reason,
-    }
     resposta = Response(
         json.dumps(dados, ensure_ascii=False), media_type="application/json"
     )
@@ -325,6 +443,20 @@ async def estado(
         samesite="lax",
     )
     return resposta
+
+
+async def _estado_do_erp(sessao: Sessao, timeout: float = 5.0) -> dict:
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        r = await client.get(
+            f"{ERP_URL}/admin/estado", headers={"X-Tenant-Id": sessao.tenant_id}
+        )
+    dados = r.json()
+    dados["conversa"] = {
+        "estado": sessao.conversa.state.value,
+        "escritas": sessao.ctx.escritas_realizadas if sessao.ctx else 0,
+        "escalada": sessao.conversa.escalation_reason,
+    }
+    return dados
 
 
 @app.post("/api/chaos")
@@ -390,8 +522,10 @@ async def reset(
 
 _BLOCO_CONTATO = re.compile(r"<!--contato-->.*?<!--/contato-->", re.DOTALL)
 _COMENTARIO_HTML = re.compile(r"<!--.*?-->", re.DOTALL)
+# O site e as outras demos saem; a propria Aurora (e o ERP dela) fica, porque
+# depois do INF-02 ela mora num subdominio de gomio.com.br.
 _LINK_DO_SITE = re.compile(
-    r'\s+href="https://[a-z.]*gomio\.com\.br[^"]*"(\s+target="_blank")?(\s+rel="noopener")?'
+    r'\s+href="https://(?!aurora(?:-erp)?\.)[a-z.]*gomio\.com\.br[^"]*"(\s+target="_blank")?(\s+rel="noopener")?'
 )
 
 
@@ -401,21 +535,52 @@ def pagina_vitrine(html: str) -> str:
     return _LINK_DO_SITE.sub("", _COMENTARIO_HTML.sub("", _BLOCO_CONTATO.sub("", html)))
 
 
+_ESTADO_INICIAL = '<script id="estado-inicial" type="application/json">null</script>'
+
+
+def _json_no_html(dados: dict) -> str:
+    # `<` escapado: um nome com `</script>` nao fecharia o bloco antes da hora.
+    return json.dumps(dados, ensure_ascii=False).replace("<", "\\u003c")
+
+
 # HEAD junto com GET: parte dos robôs de preview de link e dos monitores de
 # uptime bate de HEAD primeiro, e `@app.get` sozinho devolvia 405 para eles.
 @app.api_route("/", methods=["GET", "HEAD"])
-def index(vitrine: str | None = None) -> Response:
+async def index(
+    request: Request,
+    vitrine: str | None = None,
+    sid: Annotated[str | None, Cookie(alias="aurora_sid")] = None,
+    x_real_ip: Annotated[str | None, Header()] = None,
+) -> Response:
+    html = (STATIC / "index.html").read_text("utf-8")
     if vitrine == "1":
-        html = pagina_vitrine((STATIC / "index.html").read_text("utf-8"))
-        return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
-    # Sem Cache-Control o navegador escolhe o prazo por heuristica e continua
-    # servindo a versao anterior da demo depois de um deploy, sem revalidar.
-    # `no-cache` nao proibe guardar: obriga a perguntar antes de usar, e a
-    # resposta vira 304 quando nada mudou.
-    return FileResponse(
-        STATIC / "index.html",
-        headers={"Cache-Control": "no-cache"},
-    )
+        html = pagina_vitrine(html)
+    # A agenda desta sessão vai dentro da página: a grade aparece pronta na
+    # primeira pintura, sem "carregando". HEAD não abre sessão, e o ERP fora do
+    # ar só deixa a página buscar sozinha depois, como antes.
+    novo_sid = None
+    if request.method == "GET":
+        try:
+            novo_sid, sessao = _sessao(sid, _ip(x_real_ip))
+            dados = await _estado_do_erp(sessao, timeout=2.0)
+            html = html.replace(
+                _ESTADO_INICIAL, _ESTADO_INICIAL.replace("null", _json_no_html(dados))
+            )
+        except (HTTPException, httpx.HTTPError, ValueError):
+            pass
+    # A página agora leva a agenda de uma sessão: não pode ficar em cache de
+    # ninguém, nem ser servida a outra pessoa depois de um deploy.
+    resposta = HTMLResponse(html, headers={"Cache-Control": "no-store"})
+    if novo_sid:
+        resposta.set_cookie(
+            "aurora_sid",
+            novo_sid,
+            max_age=SESSAO_TTL,
+            httponly=True,
+            secure=True,
+            samesite="lax",
+        )
+    return resposta
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

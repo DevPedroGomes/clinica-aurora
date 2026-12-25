@@ -3,295 +3,344 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Aurora, clínica fictícia: agenda com escrita em sistema · demo Gomio</title>
-<meta name="description" content="Agenda com escrita em sistema: um agente que marca, remarca e cancela numa agenda e só grava depois da confirmação. Clínica, pacientes e ERP fictícios.">
+<title>Aurora, clínica fictícia: o agente marca na agenda depois do sim · demo Gomio</title>
+<meta name="description" content="Demonstração da Gomio: um agente que marca, remarca e cancela numa agenda e só grava depois do sim do cliente. Clínica, pacientes e sistema de agenda fictícios.">
 <meta name="author" content="Gomio">
-<meta name="theme-color" content="#14120e">
+<!-- Demo de operação: fica fora da busca, como as outras demos da Gomio. -->
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f4f2ed" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14120e" media="(prefers-color-scheme: dark)">
 
 <!-- Sem estas tags o link compartilhado vira URL crua, sem card.
      og:image precisa ser absoluta. -->
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://aurora.pgdev.com.br/">
+<meta property="og:url" content="https://aurora.gomio.com.br/">
 <meta property="og:site_name" content="Gomio">
 <meta property="og:locale" content="pt_BR">
 <meta property="og:locale:alternate" content="en_US">
-<meta property="og:title" content="Um agente que grava na agenda, e recusa quando a regra não deixa">
-<meta property="og:description" content="Demo aberta, sem cadastro: converse com o agente e veja a linha mudar no ERP ao vivo. Ele pede confirmação antes de gravar. Dados sintéticos.">
+<meta property="og:title" content="Um agente que marca na agenda só depois do sim do cliente">
+<meta property="og:description" content="Demo aberta, sem cadastro: peça uma remarcação, responda sim e veja o horário mudar na agenda. Clínica e dados fictícios.">
 <!-- ?v=: WhatsApp e LinkedIn guardam a imagem pela URL. Trocou a arte, sobe o número. -->
-<meta property="og:image" content="https://aurora.pgdev.com.br/static/og.png?v=3">
+<meta property="og:image" content="https://aurora.gomio.com.br/static/og.png?v=3">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Aurora: demo de um agente que grava numa agenda fictícia e recusa quando a regra não deixa.">
+<meta property="og:image:alt" content="Aurora: demo de um agente que marca numa agenda fictícia só depois do sim.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Um agente que grava na agenda, e recusa quando a regra não deixa">
-<meta name="twitter:description" content="Demo ao vivo: converse com o agente e veja a linha mudar no ERP.">
-<meta name="twitter:image" content="https://aurora.pgdev.com.br/static/og.png?v=3">
+<meta name="twitter:title" content="Um agente que marca na agenda só depois do sim do cliente">
+<meta name="twitter:description" content="Demo ao vivo: peça uma remarcação, responda sim e veja o horário mudar.">
+<meta name="twitter:image" content="https://aurora.gomio.com.br/static/og.png?v=3">
 
-<!-- Inline: uma aba sem ícone parece página abandonada, e um /favicon.ico
-     404ando era uma requisição perdida em toda visita. É o mesmo ícone de
-     gomio.com.br: a demo é da Gomio, não de uma marca à parte. -->
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-2 -2 32 32'><style>path{fill:%23000}@media (prefers-color-scheme:dark){path{fill:%23fff}}</style><path d='M28 7L14 0L0 7L0 21L14 28L26 22L12 15L12 13L14 12L24 17L24 19L28 21L28 15L14 8L8 11L8 17L18 22L14 24L4 19L4 9L14 4L28 11Z'/></svg>">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
 <style>
-  /* Tokens do tema escuro do site da Gomio (src/app/globals.css), copiados por
-     valor. A demo é uma página da Gomio: mesma tinta, mesmo acento, mesmas
-     fontes, mesma moldura. A estrutura (conversa de um lado, decisões do outro,
-     sem balão) é a mesma da demo de voz.
-     Um acento só. Gravação, recusa e erro se distinguem por preenchimento, peso
-     e texto, nunca por uma segunda cor. */
+  /* Tokens do site da Gomio (src/app/globals.css), copiados por valor e com os
+     mesmos nomes. Claro por padrao, escuro pelo sistema ou por data-tema.
+     Um acento so: gravacao, proposta e recusa se distinguem por preenchimento,
+     contorno e texto, nunca por uma segunda cor. */
   :root{
+    --fundo:#f4f2ed; --superficie:#fbfaf6; --superficie-2:#ebe7de;
+    --tinta:#14120e; --tinta-2:#453f35; --tinta-3:#665f52;
+    --linha:#dad4c8; --linha-forte:#c2b9a8;
+    --realce:#b24a18; --realce-forte:#8f3a12; --realce-lavado:#f6e7dc;
+    --sombra:20 18 14;
+    /* Cor do logo: uma so, a tinta da pagina. Nenhuma parte recebe cor propria. */
+    --marca:#14120e;
+    --display:"Space Grotesk",ui-sans-serif,system-ui,sans-serif;
+    --texto:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+    --mono:"IBM Plex Mono",ui-monospace,monospace;
+    --raio:.1875rem;
+    --ease:cubic-bezier(.16,1,.3,1);
+    --envelope:1360px;
+    /* Pixels por minuto da grade. 30 min precisam caber numa linha de texto. */
+    --ppm:.8px;
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme:dark){:root:not([data-tema="claro"]){
     --fundo:#14120e; --superficie:#1d1a14; --superficie-2:#272219;
     --tinta:#f4f2ed; --tinta-2:#c9c2b3; --tinta-3:#9c9484;
     --linha:#322d24; --linha-forte:#443d31;
     --realce:#e8703a; --realce-forte:#f29063; --realce-lavado:#2b1d14;
-    /* Cor do logo: uma só, a tinta da página. Nenhuma parte recebe cor própria. */
+    --sombra:0 0 0;
     --marca:#f4f2ed;
-    --display:"Space Grotesk",ui-sans-serif,system-ui,sans-serif;
-    --texto:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
-    --mono:"IBM Plex Mono",ui-monospace,monospace;
-    /* Raio concêntrico: o núcleo é a caixa menos o respiro da moldura. */
-    --r-caixa:28px; --r-nucleo:22px; --r-md:14px; --r-sm:10px;
-    --ease:cubic-bezier(.16,1,.3,1);
-    --envelope:1120px;
+    color-scheme:dark;
+  }}
+  :root[data-tema="escuro"]{
+    --fundo:#14120e; --superficie:#1d1a14; --superficie-2:#272219;
+    --tinta:#f4f2ed; --tinta-2:#c9c2b3; --tinta-3:#9c9484;
+    --linha:#322d24; --linha-forte:#443d31;
+    --realce:#e8703a; --realce-forte:#f29063; --realce-lavado:#2b1d14;
+    --sombra:0 0 0;
+    --marca:#f4f2ed;
     color-scheme:dark;
   }
   *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-  html{-webkit-text-size-adjust:100%}
+  html{-webkit-text-size-adjust:100%;scroll-padding-top:76px}
   body{
-    font-family:var(--texto);font-size:15px;line-height:1.6;
-    background:var(--fundo);color:var(--tinta);min-height:100dvh;
+    font-family:var(--texto);font-size:16px;line-height:1.6;font-feature-settings:"ss01","cv05";
+    background:var(--fundo);color:var(--tinta);min-height:100dvh;padding-top:68px;
     -webkit-font-smoothing:antialiased;
   }
-  h1,h2{font-family:var(--display);font-weight:600;letter-spacing:-.035em;line-height:.98;text-wrap:balance}
+  h1,h2,h3{font-family:var(--display);font-weight:600;letter-spacing:-.03em;line-height:.98;text-wrap:balance}
   p{text-wrap:pretty}
   a{color:inherit}
   button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
   button:disabled{cursor:not-allowed}
-  /* O anel segue o raio do próprio elemento: pílula continua pílula no foco. */
-  :focus-visible{outline:2px solid var(--realce);outline-offset:3px}
+  :focus-visible{outline:2px solid var(--realce);outline-offset:3px;border-radius:4px}
   ::selection{background:var(--realce-lavado);color:var(--realce-forte)}
   .num{font-family:var(--mono);font-variant-numeric:tabular-nums}
-  /* Rótulo micro: só onde há dado por baixo (quem falou, nome de coluna, nome
-     de campo). Não é sobrancelha de seção. */
-  .micro{font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.16em;
-    text-transform:uppercase;color:var(--tinta-3)}
-  .envelope{--pad:20px;width:100%;max-width:var(--envelope);margin:0 auto;padding:0 var(--pad)}
-  @media (min-width:768px){.envelope{--pad:32px}}
-  /* Fio de seção na largura do conteúdo, não da caixa com o respiro. */
-  .fio-topo{background:linear-gradient(var(--linha),var(--linha)) top center/calc(100% - 2 * var(--pad)) 1px no-repeat}
+  .envelope{width:100%;max-width:var(--envelope);margin:0 auto;padding:0 24px}
+  @media (min-width:768px){.envelope{padding:0 40px}}
+  .rotulo{font-size:14px;font-weight:500;color:var(--tinta-3)}
+  [hidden]{display:none !important}
 
-  /* Grão igual ao do site: quebra a chapa digital sem custar repintura. */
-  .grao{position:fixed;inset:0;z-index:50;pointer-events:none;opacity:.05;mix-blend-mode:screen;
-    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+  /* O gesto da marca: o corte 1:2 do simbolo no lugar de canto redondo. */
+  .corte{--c:2rem}
+  .corte-m{--c:1.5rem}
+  .corte-p{--c:.75rem}
+  .corte,.corte-m,.corte-p{clip-path:polygon(var(--c) 0,100% 0,100% calc(100% - var(--c) / 2),calc(100% - var(--c)) 100%,0 100%,0 calc(var(--c) / 2))}
+  .corte-p:focus-visible{outline-offset:-5px;outline-color:var(--realce)}
 
-  /* ---------- Ilha de navegação (a mesma forma do header do site da Gomio) */
-  .ilha-wrap{position:sticky;top:0;z-index:40;padding:14px 16px 0;pointer-events:none}
-  .ilha{pointer-events:auto;display:flex;align-items:center;justify-content:space-between;gap:16px;
-    max-width:var(--envelope);height:60px;margin:0 auto;padding:0 10px 0 22px;border:1px solid var(--linha);
-    border-radius:999px;background:color-mix(in oklab,var(--fundo) 82%,transparent);backdrop-filter:blur(20px)}
+  /* ---------- Barra fixa, de ponta a ponta, como a do site */
+  .topo{position:fixed;inset:0 0 auto;z-index:40;height:68px;border-bottom:1px solid var(--linha);
+    background:color-mix(in oklab,var(--fundo) 92%,transparent);backdrop-filter:blur(14px)}
+  .topo .envelope{height:100%;display:flex;align-items:center;justify-content:space-between;gap:16px}
   .marca{color:var(--marca);text-decoration:none;display:flex;align-items:center;gap:10px;white-space:nowrap}
   .marca svg{display:block;width:124px;height:auto;flex:none}
-  .marca .suf{font-family:var(--texto);font-size:13.5px;font-weight:400;letter-spacing:0;color:var(--tinta-3)}
-  .nav{display:flex;align-items:center;gap:4px}
-  .nav a{font-size:14px;color:var(--tinta-2);text-decoration:none;padding:8px 14px;border-radius:999px;
-    transition:background-color .3s var(--ease),color .3s var(--ease)}
-  .nav a:hover{background:var(--realce-lavado);color:var(--tinta)}
-  @media (max-width:720px){.nav a{display:none}.marca .suf{display:none}}
+  .marca .suf{font-size:14px;color:var(--tinta-3)}
+  .nav{display:flex;align-items:center;gap:6px}
+  .nav a{font-size:14px;color:var(--tinta-2);text-decoration:none;padding:8px 12px;transition:color .5s var(--ease)}
+  .nav a:hover{color:var(--tinta)}
+  @media (max-width:640px){.nav a{display:none}.marca .suf{display:none}}
 
-  /* ---------- Botões: pílula, um sólido por tela, o resto em contorno */
-  .pilula{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;
-    border:1px solid var(--linha-forte);border-radius:999px;padding:7px 14px;font-size:13px;color:var(--tinta-2);
-    transition:border-color .3s var(--ease),color .3s var(--ease),background-color .3s var(--ease),transform .2s var(--ease)}
-  .pilula:hover:not(:disabled){border-color:var(--realce);color:var(--tinta)}
-  .pilula:active:not(:disabled){transform:scale(.98)}
-  .pilula:disabled{opacity:.4}
-  .pilula.perigo[aria-pressed="true"]{border-color:var(--realce);background:var(--realce-lavado);color:var(--realce-forte)}
-  .solido{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;border-radius:999px;
-    background:var(--tinta);color:var(--fundo);font-weight:500;padding:11px 22px;font-size:14.5px;text-decoration:none;
-    transition:background-color .4s var(--ease),transform .2s var(--ease)}
-  .solido:hover:not(:disabled){background:var(--realce)}
-  .solido:active:not(:disabled){transform:scale(.98)}
-  .solido:disabled{opacity:.4}
+  /* ---------- Botoes: corte pequeno, sem seta */
+  .botao{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;
+    font-size:15px;font-weight:500;padding:11px 20px;text-decoration:none;
+    transition:background-color .5s var(--ease),color .5s var(--ease),transform .5s var(--ease)}
+  .botao:active:not(:disabled){transform:scale(.98)}
+  .botao:disabled{opacity:.45}
+  .solido{background:var(--tinta);color:var(--fundo)}
+  .solido:hover:not(:disabled){background:var(--realce-forte)}
+  .contorno{background:color-mix(in oklab,var(--tinta) 9%,transparent);color:var(--tinta)}
+  .contorno:hover:not(:disabled){background:color-mix(in oklab,var(--tinta) 18%,transparent)}
+  .pequeno{font-size:14px;padding:8px 14px}
 
-  /* ---------- Hero: headline curta, texto sob ela, o painel logo abaixo */
-  .hero{padding-top:44px;padding-bottom:28px}
-  .hero h1{font-size:clamp(2.1rem,4.6vw,3.5rem);max-width:21ch}
-  .hero p{margin-top:16px;max-width:58ch;font-size:16.5px;color:var(--tinta-2)}
-  .hero p a{color:var(--tinta);text-decoration-color:var(--linha-forte);text-underline-offset:3px}
-  .hero p a:hover{text-decoration-color:var(--realce)}
+  /* ---------- Primeira tela: titulo sobre o resultado, uma linha sobre a entrega */
+  .hero{padding-top:36px;padding-bottom:22px}
+  .hero h1{font-size:clamp(2.1rem,4.1vw,3.6rem);line-height:.96;letter-spacing:-.04em;max-width:22ch}
+  .hero p{margin-top:14px;max-width:56ch;font-size:17px;color:var(--tinta-2)}
 
-  /* ---------- Moldura do painel: bezel + núcleo, como os cards do site */
-  .bezel{background:color-mix(in oklab,var(--tinta) 4%,transparent);
-    border:1px solid color-mix(in oklab,var(--tinta) 8%,transparent);border-radius:var(--r-caixa);padding:6px}
-  .console{background:var(--superficie);border-radius:var(--r-nucleo);overflow:hidden;
-    box-shadow:inset 0 1px 0 color-mix(in oklab,white 7%,transparent);
-    display:grid;grid-template-rows:auto minmax(0,1fr);height:clamp(600px,calc(100dvh - 96px),820px)}
-  /* Na primeira interação o painel inteiro rola para a vista, logo abaixo da ilha. */
-  .painel-envelope{scroll-margin-top:84px}
-  .faixa{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
-    padding:12px 14px 12px 20px;border-bottom:1px solid var(--linha)}
-  .negocio{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-  .negocio strong{font-family:var(--display);font-weight:500;font-size:17px;letter-spacing:-.02em}
-  .ficticia{font-size:12px;color:var(--tinta-3);border:1px solid var(--linha);border-radius:999px;padding:2px 10px}
-  .faixa-dir{display:flex;align-items:center;gap:12px}
-  .estado{font-size:12.5px;color:var(--tinta-3)}
-  .estado:not(:empty)::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;
-    background:var(--tinta-3);margin-right:8px;vertical-align:1px}
-  .estado.aguardando::before{background:var(--realce)}
-  .corpo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);min-height:0}
-  /* min-width:0: sem isto a tabela, que não quebra linha, alarga a coluna e
-     empurra o painel para fora da tela no celular. */
+  /* ---------- Roteiro: uma sequencia real, entao numerada */
+  .roteiro{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));align-items:stretch;gap:2px;margin-bottom:16px}
+  .roteiro .rotulo{display:flex;align-items:center;padding-right:18px}
+  .passo{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;text-align:left;padding:12px 16px 13px;
+    background:var(--superficie);transition:background-color .5s var(--ease)}
+  .passo:hover:not(:disabled){background:var(--superficie-2)}
+  .passo .n{grid-row:1/3;font-family:var(--display);font-weight:600;font-size:22px;line-height:1.1;color:var(--tinta-3)}
+  .passo strong{font-weight:600;font-size:15.5px;line-height:1.35}
+  .passo span.l{font-size:14px;line-height:1.45;color:var(--tinta-2)}
+  .passo[data-estado="proximo"] .n{color:var(--realce)}
+  .passo[data-estado="proximo"]{box-shadow:inset 0 -2px 0 var(--realce)}
+  .passo[data-estado="feito"] .n{color:var(--tinta-3)}
+  .passo[data-estado="feito"] strong::after{content:" \2713";color:var(--realce-forte);font-weight:500}
+  .passo:disabled{opacity:.55}
+
+  /* ---------- Painel: conversa do cliente e agenda da clinica */
+  .painel{background:var(--superficie);display:grid;grid-template-rows:auto minmax(0,1fr);
+    height:clamp(620px,calc(100dvh - 92px),880px)}
+  .painel-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+    padding:12px 18px 12px 28px;border-bottom:1px solid var(--linha)}
+  .negocio{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  .negocio strong{font-family:var(--display);font-weight:600;font-size:19px;letter-spacing:-.02em}
+  .negocio span{font-size:14px;color:var(--tinta-3)}
+  .abas{display:none}
+  .corpo{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);min-height:0}
   .col{display:flex;flex-direction:column;min-height:0;min-width:0}
-  .col+.col{border-left:1px solid var(--linha)}
-  .cabeca{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;
-    padding:10px 20px;border-bottom:1px solid var(--linha);background:color-mix(in oklab,var(--tinta) 2.5%,transparent)}
-  .cabeca .micro{white-space:nowrap}
-  .cabeca .dir{display:flex;align-items:center;gap:14px;font-size:12.5px;color:var(--tinta-3);white-space:nowrap}
-  .cabeca b{font-weight:500;color:var(--tinta-2)}
-  .cabeca b.alerta{color:var(--realce-forte)}
 
-  /* ---------- Conversa: sem balão. Quem fala em rótulo micro, a fala do
-     agente com um fio à esquerda, como na demo de voz. */
-  .chat{flex:1;overflow-y:auto;padding:18px 20px;display:flex;flex-direction:column;gap:16px;scroll-behavior:smooth}
-  .fala{display:flex;flex-direction:column;gap:5px;animation:entra .45s var(--ease)}
-  .fala p{white-space:pre-wrap;font-size:15px;line-height:1.6;max-width:62ch}
-  .fala.eu p{color:var(--tinta)}
-  .fala.ela p{color:var(--tinta-2);border-left:2px solid var(--linha-forte);padding-left:14px}
-  /* O que o exemplo deve provar, dito ANTES da resposta chegar: é o que evita
-     ler a recusa por regra como bot falhando. */
-  .esperado{font-size:12.5px;color:var(--tinta-3);line-height:1.5}
+  /* Conversa com cara de WhatsApp: baloes, horario, respostas rapidas. */
+  .conversa{background:var(--superficie-2)}
+  .zap-topo{display:flex;align-items:center;gap:12px;padding:10px 18px;background:var(--superficie);border-bottom:1px solid var(--linha)}
+  .avatar{width:40px;height:40px;flex:none;display:grid;place-items:center;background:var(--tinta);color:var(--fundo);
+    font-family:var(--display);font-weight:600;font-size:18px}
+  .zap-topo strong{display:block;font-weight:600;font-size:16px;line-height:1.25}
+  .zap-topo div span{display:block;font-size:14px;color:var(--tinta-3);line-height:1.3}
+  .zap-topo div span.aguardando{color:var(--realce-forte)}
+  .chat{flex:1;overflow-y:auto;padding:18px 16px 12px;display:flex;flex-direction:column;gap:8px}
+  .msg{max-width:min(86%,32rem);padding:8px 12px 6px 14px;font-size:15.5px;line-height:1.5;animation:entra .45s var(--ease)}
+  .msg p{white-space:pre-wrap;display:inline}
+  .msg.ela{align-self:flex-start;background:var(--superficie)}
+  .msg.eu{align-self:flex-end;background:var(--realce-lavado)}
+  .msg .quando{float:right;margin:7px 0 0 14px;font-family:var(--mono);font-size:12px;line-height:1.4;color:var(--tinta-3)}
+  .esperado{align-self:flex-end;max-width:min(86%,32rem);text-align:right;font-size:14px;line-height:1.45;color:var(--tinta-3);margin:-2px 2px 4px}
   .esperado b{font-weight:500;color:var(--tinta-2)}
-  .sistema{font-size:13px;line-height:1.55;color:var(--tinta-2);border-left:2px solid var(--realce);
-    background:var(--realce-lavado);padding:10px 14px;border-radius:0 var(--r-sm) var(--r-sm) 0;
-    animation:entra .45s var(--ease)}
-  .sistema.neutro{border-left-color:var(--linha-forte);background:transparent;color:var(--tinta-3);padding:2px 14px}
-  .pensando{font-size:13px;color:var(--tinta-3)}
+  .nota{align-self:center;max-width:94%;text-align:center;font-size:14px;line-height:1.5;color:var(--tinta-2);
+    background:var(--superficie);border-radius:var(--raio);padding:7px 12px;animation:entra .45s var(--ease)}
+  .nota.neutro{background:transparent;color:var(--tinta-3);padding:2px 12px}
+  .nota button{margin-left:6px;font-weight:500;color:var(--realce-forte);text-decoration:underline;text-underline-offset:3px}
+  .digitando{align-self:flex-start;background:var(--superficie);padding:8px 14px;font-size:14px;color:var(--tinta-3)}
+  /* A proposta: escrita pela pagina, a partir do que ficou retido no codigo. */
+  .proposta{align-self:flex-start;width:min(86%,32rem);background:var(--superficie);animation:entra .45s var(--ease)}
+  .proposta .p-texto{padding:10px 14px 10px}
+  .proposta .p-titulo{font-size:14px;color:var(--tinta-3)}
+  .proposta .p-acao{font-size:15.5px;line-height:1.45;font-weight:500;margin-top:2px}
+  .proposta .respostas{display:flex;flex-direction:column}
+  .proposta .respostas button{padding:10px 14px;border-top:1px solid var(--linha);font-size:15.5px;font-weight:500;color:var(--realce-forte);
+    transition:background-color .5s var(--ease)}
+  .proposta .respostas button:hover:not(:disabled){background:var(--realce-lavado)}
+  .proposta .respostas button:disabled{color:var(--tinta-3)}
+  .proposta .respostas button.escolhida{color:var(--tinta);background:var(--superficie-2)}
+  .em-jogo{display:none}
+  .entrada{display:flex;gap:8px;padding:10px 12px;background:var(--superficie);border-top:1px solid var(--linha)}
+  .entrada input{flex:1;min-width:0;background:var(--fundo);border:1px solid var(--linha);color:var(--tinta);
+    border-radius:var(--raio);padding:11px 14px;font:inherit;font-size:16px;transition:border-color .5s var(--ease)}
+  .entrada input::placeholder{color:var(--tinta-3)}
+  .entrada input:focus{outline:none;border-color:var(--realce)}
+  .entrada input:disabled{opacity:.55}
 
-  .cenarios{padding:14px 20px 14px;border-bottom:1px solid var(--linha)}
-  .cenarios p{font-size:12.5px;color:var(--tinta-3);margin-bottom:10px}
-  .sugestoes{display:flex;flex-wrap:wrap;gap:6px}
-  .sugestoes .pilula{padding:6px 12px;font-size:12.5px}
-  .barra{display:flex;gap:8px;padding:12px 20px 18px;border-top:1px solid var(--linha)}
-  .barra input{flex:1;min-width:0;background:var(--fundo);border:1px solid var(--linha-forte);color:var(--tinta);
-    border-radius:999px;padding:11px 18px;font:inherit;font-size:15px;transition:border-color .3s var(--ease)}
-  .barra input::placeholder{color:var(--tinta-3)}
-  .barra input:focus{outline:none;border-color:var(--realce)}
-  .barra input:disabled{opacity:.5}
+  /* Agenda: a peca maior da pagina. Uma coluna por profissional, 8h as 18h. */
+  .agenda{border-left:1px solid var(--linha)}
+  .agenda-topo{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;padding:10px 18px 10px 20px;border-bottom:1px solid var(--linha)}
+  .agenda-topo h2{font-size:19px;letter-spacing:-.02em}
+  .dias{display:flex;gap:2px;flex-wrap:wrap}
+  .dia{font-size:14px;padding:6px 10px;color:var(--tinta-2);border-radius:var(--raio);transition:background-color .5s var(--ease)}
+  .dia:hover{background:var(--superficie-2)}
+  .dia[aria-pressed="true"]{background:var(--tinta);color:var(--fundo)}
+  .sistema{font-size:14px;color:var(--tinta-3);white-space:nowrap}
+  .sistema b{font-weight:500;color:var(--tinta-2)}
+  .sistema b.alerta{color:var(--realce-forte)}
+  .grade-rolagem{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  .grade{display:grid;grid-template-columns:3.4rem repeat(2,minmax(0,1fr));padding:0 14px 16px 0}
+  .grade .cab{position:sticky;top:0;z-index:2;background:var(--superficie);padding:10px 8px 8px;border-bottom:1px solid var(--linha)}
+  .grade .cab strong{display:block;font-weight:600;font-size:15px;line-height:1.3}
+  .grade .cab span{display:block;font-size:13.5px;color:var(--tinta-3);line-height:1.3}
+  .horas,.coluna{position:relative;height:calc(600 * var(--ppm) + 12px);margin-top:8px}
+  .horas span{position:absolute;right:10px;top:calc(var(--ini) * var(--ppm));transform:translateY(-50%);
+    font-family:var(--mono);font-size:12.5px;color:var(--tinta-3)}
+  .coluna{border-left:1px solid var(--linha)}
+  .coluna .fio{position:absolute;left:0;right:0;top:calc(var(--ini) * var(--ppm));border-top:1px solid var(--linha)}
+  .coluna .fio.meia{border-top-style:dotted;opacity:.7}
+  .bloco,.livre{position:absolute;left:6px;right:0;top:calc(var(--ini) * var(--ppm) + 1px);height:calc(var(--dur) * var(--ppm) - 2px);
+    display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px 0 12px;overflow:hidden;font-size:14px;line-height:1.2}
+  .livre{color:var(--tinta-3);font-size:13.5px;align-items:flex-start;padding-top:4px}
+  .bloco{background:var(--superficie-2);color:var(--tinta);z-index:1}
+  .bloco .quem{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bloco .h{font-family:var(--mono);font-size:13px;color:var(--tinta-2);white-space:nowrap}
+  .bloco.cancelada{background:transparent;color:var(--tinta-3);text-decoration:line-through;text-decoration-color:var(--linha-forte)}
+  .bloco.cancelada .h{color:var(--tinta-3)}
+  /* A peca que a pagina existe para mostrar: o horario que o agente gravou. */
+  .bloco.mudou{background:var(--realce-lavado);box-shadow:inset 3px 0 0 var(--realce)}
+  .bloco.mudou .h{color:var(--realce-forte)}
+  .bloco.mudou::after{content:"";position:absolute;inset:0;background:var(--realce);opacity:0;pointer-events:none;animation:clarao 1.6s var(--ease)}
+  .bloco.mudou.sem-clarao::after{animation:none}
+  /* A proposta ainda nao gravada: so contorno tracejado, sem o corte da marca. */
+  .bloco.fantasma{background:var(--superficie);clip-path:none;border-radius:var(--raio);outline:1.5px dashed var(--realce);
+    outline-offset:-1.5px;color:var(--realce-forte);z-index:2;animation:entra .45s var(--ease)}
+  .bloco.fantasma .h{color:var(--realce-forte)}
+  .bloco.a-cancelar{clip-path:none;border-radius:var(--raio);outline:1.5px dashed var(--realce);outline-offset:-1.5px}
 
-  /* ---------- Agenda no ERP */
-  .agenda-painel{flex:0 0 auto;max-height:46%;display:flex;flex-direction:column;min-height:0}
-  .rolagem{overflow:auto;padding:4px 20px 14px}
-  table{width:100%;border-collapse:collapse;font-size:13.5px}
-  th{text-align:left;padding:10px 10px 8px;border-bottom:1px solid var(--linha);white-space:nowrap}
-  td{padding:10px;border-bottom:1px solid color-mix(in oklab,var(--linha) 60%,transparent);color:var(--tinta-2);white-space:nowrap}
-  td:first-child,th:first-child{padding-left:12px}
-  td.id,td.hora{font-family:var(--mono);font-size:12.5px;font-variant-numeric:tabular-nums}
-  td .vaga{color:var(--tinta-3)}
-  tr.cancelada td{color:var(--tinta-3);text-decoration:line-through;text-decoration-color:var(--linha-forte)}
-  /* A peça que a página inteira existe para mostrar: a linha que mudou no ERP.
-     Fica marcada até a próxima gravação, e o clarão é só de opacidade. */
-  tr.mudou td{background:var(--realce-lavado);color:var(--tinta);position:relative}
-  tr.mudou td:first-child{box-shadow:inset 2px 0 0 var(--realce)}
-  tr.mudou td.hora{color:var(--realce-forte)}
-  tr.mudou td::after{content:"";position:absolute;inset:0;background:var(--realce);opacity:0;pointer-events:none;
-    animation:clarao 1.4s var(--ease)}
-  tr.sem-clarao td::after{animation:none}
-  .erp-nota{padding:0 20px 14px;font-size:12px;color:var(--tinta-3)}
-  .erp-nota a{color:var(--tinta-2);text-underline-offset:3px;text-decoration-color:var(--linha-forte)}
-  .erp-nota a:hover{text-decoration-color:var(--realce)}
+  /* O que ficou registrado: frases de gente, detalhe tecnico recolhido. */
+  .registro{flex:0 0 auto;max-height:34%;display:flex;flex-direction:column;min-height:0;border-top:1px solid var(--linha)}
+  .registro-topo{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;padding:10px 18px 6px 20px}
+  .registro-topo h3{font-size:16px;letter-spacing:-.01em}
+  .registro-topo .dir{display:flex;align-items:center;gap:14px;font-size:14px;color:var(--tinta-3)}
+  .registro-topo .dir b{font-weight:500;color:var(--tinta-2)}
+  .ver-tec{font-size:14px;color:var(--tinta-2);text-decoration:underline;text-decoration-color:var(--linha-forte);text-underline-offset:3px}
+  .log{list-style:none;overflow-y:auto;padding:4px 18px 14px 20px;display:flex;flex-direction:column;gap:6px}
+  .log li{font-size:15px;line-height:1.45;color:var(--tinta-2);padding-left:14px;position:relative;animation:entra .45s var(--ease)}
+  .log li::before{content:"";position:absolute;left:0;top:.62em;width:6px;height:6px;background:var(--linha-forte)}
+  .log li.gravou{color:var(--tinta)}
+  .log li.gravou::before{background:var(--realce)}
+  .log li.negado::before{background:var(--realce-forte);clip-path:polygon(0 0,100% 100%,100% 0,0 100%)}
+  .log li.espera::before{background:transparent;outline:1.5px dashed var(--realce);outline-offset:-1.5px}
+  .log li.medida{display:none}
+  .log .tec{display:none;margin-top:2px;font-family:var(--mono);font-size:12.5px;line-height:1.5;color:var(--tinta-3);word-break:break-word}
+  .log.com-tec .tec{display:block}
+  .log.com-tec li.medida{display:block}
+  .log .vazio{padding-left:0;color:var(--tinta-3)}
+  .log .vazio::before{display:none}
 
-  /* ---------- Registro de decisões */
-  .log-painel{flex:1;display:flex;flex-direction:column;min-height:0;border-top:1px solid var(--linha)}
-  .log{flex:1;overflow-y:auto;padding:14px 20px 18px;display:flex;flex-direction:column;gap:8px;scroll-behavior:smooth}
-  .ev{border:1px solid var(--linha);border-radius:var(--r-md);background:var(--fundo);padding:10px 14px;
-    display:flex;flex-direction:column;gap:4px;animation:entra .45s var(--ease)}
-  .ev .tag{font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--tinta-3)}
-  .ev .txt{font-family:var(--mono);font-size:12.5px;line-height:1.55;color:var(--tinta-2);word-break:break-word}
-  .ev .txt b{font-weight:500;color:var(--tinta)}
-  /* Gravou: moldura no acento, sem preenchimento. */
-  .ev.write{border-color:color-mix(in oklab,var(--realce) 55%,var(--linha))}
-  .ev.write .tag{color:var(--realce-forte)}
-  /* Barrou (regra, confirmação retida, falha): preenchimento lavado e fio à esquerda. */
-  .ev.negado,.ev.erro{background:var(--realce-lavado);border-color:transparent;box-shadow:inset 2px 0 0 var(--realce)}
-  .ev.negado .tag,.ev.erro .tag{color:var(--realce-forte)}
-  .ev.permitido .tag{color:var(--tinta-2)}
-  /* Checagem interna do turno: a linha mais discreta de propósito. Com o peso
-     das outras, ela esconderia a decisão de política. */
-  .ev.medida{border-style:dashed;background:transparent;padding:7px 14px;opacity:.78}
-  .ev.medida:hover{opacity:1}
-  /* Versão da política ao lado do código da regra: é o que prova, meses
-     depois, sob qual regra a decisão foi tomada. */
-  .versao{color:var(--tinta-3);margin-left:6px;white-space:nowrap}
-  .vazio{font-size:13px;color:var(--tinta-3);max-width:52ch;line-height:1.55}
+  /* ---------- O que se recebe */
+  .recebe{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:40px 72px;padding-top:88px;padding-bottom:88px}
+  .recebe h2{font-size:clamp(2rem,3.4vw,3rem);max-width:14ch}
+  .recebe-tit p{margin-top:16px;font-size:17px;color:var(--tinta-2);max-width:40ch}
+  .recebe .acoes{margin-top:28px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+  .recebe .acoes a.link{font-size:15px;color:var(--tinta-2);text-underline-offset:4px;text-decoration-color:var(--linha-forte)}
+  .recebe .acoes a.link:hover{color:var(--tinta);text-decoration-color:var(--realce)}
+  .itens{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px}
+  .itens div{border-top:1px solid var(--linha);padding:18px 0 22px}
+  .itens dt{font-family:var(--display);font-weight:600;font-size:21px;letter-spacing:-.02em;line-height:1.15}
+  .itens dd{margin-top:8px;font-size:16px;color:var(--tinta-2);max-width:42ch}
 
-  /* ---------- Abaixo do painel */
-  .sob{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 48px;padding:22px 6px 0}
-  .limites{font-size:13px;color:var(--tinta-3);line-height:1.65;max-width:62ch}
-  .limites strong{font-weight:500;color:var(--tinta-2)}
-
-  .fim{margin-top:88px;padding-top:56px;padding-bottom:64px}
-  .fim h2{font-size:clamp(1.75rem,3.2vw,2.5rem);max-width:18ch}
-  .fim p{margin-top:14px;font-size:15.5px;color:var(--tinta-2);max-width:52ch}
-  .fim .acoes{margin-top:28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
-  .fim .acoes a.link{font-size:14.5px;color:var(--tinta-2);text-underline-offset:4px;text-decoration-color:var(--linha-forte)}
-  .fim .acoes a.link:hover{color:var(--tinta);text-decoration-color:var(--realce)}
-  .rodape{padding-top:22px;padding-bottom:36px;font-size:13px;color:var(--tinta-3);
-    display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
-  .rodape a{color:var(--tinta-3);text-underline-offset:3px;text-decoration-color:var(--linha)}
-  .rodape a:hover{color:var(--tinta-2)}
-  .rodape nav{display:flex;gap:18px;flex-wrap:wrap}
+  /* ---------- Rodape, com a parte tecnica recolhida */
+  .rodape{border-top:1px solid var(--linha);padding-top:28px;padding-bottom:40px}
+  .tecnico summary{cursor:pointer;font-weight:500;font-size:16px;color:var(--tinta);list-style:none;display:inline-flex;align-items:center;gap:10px}
+  .tecnico summary::-webkit-details-marker{display:none}
+  .tecnico summary::after{content:"+";font-family:var(--mono);color:var(--tinta-3)}
+  .tecnico[open] summary::after{content:"\2212"}
+  .tecnico-corpo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 32px;margin-top:20px}
+  .tecnico-corpo h3{font-family:var(--texto);font-weight:600;font-size:15.5px;letter-spacing:0;line-height:1.35}
+  .tecnico-corpo p{margin-top:6px;font-size:15px;color:var(--tinta-2)}
+  .tecnico-corpo a{display:inline-block;margin-top:8px;font-size:15px;color:var(--tinta);text-underline-offset:3px;text-decoration-color:var(--linha-forte)}
+  .tecnico-corpo a:hover{text-decoration-color:var(--realce)}
+  .tecnico-corpo code{display:inline-block;margin-top:8px;font-size:13.5px;color:var(--tinta);background:var(--superficie-2);padding:3px 8px;border-radius:var(--raio);word-break:break-all}
+  .tecnico-corpo .botao{margin-top:10px}
+  .tecnico-corpo .estado-tec{margin-top:10px;font-size:14px;color:var(--tinta-3)}
+  .tecnico-corpo .estado-tec b{font-weight:500;color:var(--tinta-2)}
+  .tecnico-corpo .limites{grid-column:1/-1;font-size:15px;color:var(--tinta-3);max-width:96ch;margin-top:0}
+  .rodape-linha{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:28px;font-size:14px;color:var(--tinta-3)}
+  .rodape-linha a{color:var(--tinta-3);text-underline-offset:3px;text-decoration-color:var(--linha)}
+  .rodape-linha a:hover{color:var(--tinta-2)}
+  .rodape-linha nav{display:flex;gap:18px;flex-wrap:wrap}
 
   @keyframes entra{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-  @keyframes clarao{from{opacity:.3}to{opacity:0}}
-  @keyframes surge{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-  /* O único movimento que não responde a um clique: a página entra uma vez. */
-  .hero,.painel-envelope{animation:surge .8s var(--ease) both}
-  .painel-envelope{animation-delay:.08s}
+  @keyframes clarao{from{opacity:.32}to{opacity:0}}
 
-  /* ---------- Mobile como experiência própria: o painel vira uma pilha, e cada
-     parte ganha altura para ser lida sem rolar dentro de rolagem. */
+  @media (max-width:1100px){
+    .roteiro{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .roteiro .rotulo{grid-column:1/-1;padding:0 0 6px}
+    .tecnico-corpo{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+
+  /* ---------- Celular como experiencia propria: o painel vira um aplicativo de
+     tela cheia com duas abas, e o horario em jogo fica sempre a vista. */
   @media (max-width:900px){
-    .console{height:auto}
+    :root{--ppm:.76px}
+    .hero{padding-top:28px;padding-bottom:20px}
+    .roteiro .rotulo{padding-bottom:8px}
+    .hero p{font-size:16px}
+    .roteiro{grid-template-columns:minmax(0,1fr);gap:2px}
+    .passo{padding:10px 14px}
+    .painel{height:calc(100dvh - 76px);min-height:520px}
+    .painel-envelope{padding:0}
+    .painel-topo{padding:10px 14px;row-gap:10px;flex-wrap:wrap}
+    .negocio{flex-direction:column;align-items:flex-start;gap:0}
+    .negocio strong{font-size:17px}
+    .abas{display:flex;width:100%;gap:2px}
+    .abas button{flex:1;padding:9px 10px;font-size:15px;font-weight:500;color:var(--tinta-2);background:var(--superficie-2);position:relative}
+    .abas button[aria-selected="true"]{background:var(--tinta);color:var(--fundo)}
+    .abas .marcador{display:inline-block;width:8px;height:8px;margin-left:8px;vertical-align:1px;background:var(--realce)}
     .corpo{grid-template-columns:minmax(0,1fr)}
-    .col+.col{border-left:0;border-top:1px solid var(--linha)}
-    .chat{min-height:300px;max-height:62dvh}
-    .agenda-painel{max-height:none}
-    .log{max-height:60dvh}
-    .sob{grid-template-columns:1fr}
-    .fim{margin-top:64px}
+    .painel[data-aba="conversa"] .agenda,.painel[data-aba="agenda"] .conversa{display:none}
+    .agenda{border-left:0}
+    .agenda-topo h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .em-jogo:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;
+      background:var(--realce-lavado);border-top:1px solid var(--linha);font-size:14px;line-height:1.4;color:var(--tinta)}
+    .em-jogo button{flex:none;font-weight:500;color:var(--realce-forte);text-decoration:underline;text-underline-offset:3px}
+    .registro{max-height:38%}
+    .recebe{grid-template-columns:minmax(0,1fr);padding-top:64px;padding-bottom:64px}
+    .itens{grid-template-columns:minmax(0,1fr)}
   }
   @media (max-width:560px){
-    .hero{padding-top:32px}
-    .faixa{padding:12px 14px}
-    .cabeca{padding:10px 14px;flex-wrap:wrap}
-    /* Os dois status e o botão somavam 352 px num cabeçalho de 336 px, e o
-       overflow do .console cortava o "Derrubar o ERP" no celular. */
-    .cabeca .dir{flex-wrap:wrap;white-space:normal;row-gap:6px}
-    .chat,.log{padding-left:14px;padding-right:14px}
-    .cenarios{padding-left:14px;padding-right:14px}
-    .barra{padding:12px 14px 16px}
-    .rolagem{padding:4px 8px 12px}
-    .erp-nota{padding:0 14px 14px}
-    /* No celular a linha vira duas: quem e o id em cima, com quem e quando
-       embaixo. O horário, que é o que muda, fica sempre à vista. */
-    .rolagem{padding:0 14px 10px}
-    thead{display:none}
-    tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;padding:11px 10px;
-      border-bottom:1px solid color-mix(in oklab,var(--linha) 60%,transparent);position:relative}
-    tbody td{border:0;padding:0;white-space:normal}
-    tbody td:first-child{padding-left:0}
-    td.id{grid-column:2;grid-row:1;text-align:right;color:var(--tinta-3)}
-    tbody td:nth-child(2){grid-column:1;grid-row:1;color:var(--tinta)}
-    tbody td:nth-child(3){grid-column:1;grid-row:2;font-size:13px}
-    td.hora{grid-column:2;grid-row:2;text-align:right}
-    td.vazio{grid-column:1/-1}
-    tr.mudou{background:var(--realce-lavado);box-shadow:inset 2px 0 0 var(--realce)}
-    tr.mudou td{background:transparent;position:static}
-    tr.mudou td:first-child{box-shadow:none}
-    tr.mudou td::after{display:none}
+    .envelope{padding:0 16px}
+    .painel-envelope{padding:0}
+    .tecnico-corpo{grid-template-columns:minmax(0,1fr)}
+    .agenda-topo{padding:10px 14px}
+    .grade{padding-right:8px}
+    .chat{padding:14px 10px 10px}
+    .msg,.proposta,.esperado{max-width:90%}
+    .proposta{width:90%}
   }
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation-duration:.01ms !important;animation-delay:0s !important;transition-duration:.01ms !important;scroll-behavior:auto !important}
@@ -299,344 +348,446 @@
 </style>
 </head>
 <body>
-<div class="grao" aria-hidden="true"></div>
 
-<header class="ilha-wrap">
-  <nav class="ilha" aria-label="Gomio">
+<header class="topo">
+  <div class="envelope">
     <!-- A marca leva ao site de quem fez a demo. -->
     <a class="marca" href="https://gomio.com.br" target="_blank" rel="noopener"><svg viewBox="0 0 489.48 136" role="img" aria-label="Gomio" focusable="false"><g fill="currentColor"><path d="M136 34L68 0L0 34L0 102L68 136L126.29 106.86L58.29 72.86L58.29 63.14L68 58.29L116.57 82.57L116.57 92.29L136 102L136 72.86L68 38.86L38.86 53.43L38.86 82.57L87.43 106.86L68 116.57L19.43 92.29L19.43 43.71L68 19.43L136 53.43Z"/><path d="M210.48 120.43Q204.16 120.43 198.2 118.99Q192.23 117.55 187.32 114.88L191.82 105.53Q196.76 108.05 201.2 109.23Q205.64 110.42 210.14 110.42Q217.48 110.42 221.28 107.09Q225.07 103.75 225.07 97.22L225.07 91.09Q217.66 96.89 208.24 96.89Q200.28 96.89 193.74 93.02Q187.21 89.14 183.36 82.48Q179.52 75.81 179.52 67.64Q179.52 59.47 183.39 52.83Q187.26 46.19 193.85 42.34Q200.43 38.48 208.63 38.48Q213.15 38.48 217.4 39.9Q221.65 41.31 225.23 44.06L225.23 39.4L237.04 39.4L237.04 97.24Q237.04 108.43 230.18 114.43Q223.31 120.43 210.48 120.43ZM209.84 86.64Q214.57 86.64 218.51 84.97Q222.45 83.3 225.07 80.2L225.07 55.21Q222.45 52.23 218.47 50.53Q214.49 48.84 209.88 48.84Q204.61 48.84 200.4 51.32Q196.19 53.79 193.74 58.07Q191.3 62.34 191.3 67.64Q191.3 73 193.76 77.31Q196.22 81.62 200.44 84.13Q204.65 86.64 209.84 86.64ZM275.09 97.65Q266.73 97.65 259.92 93.72Q253.11 89.78 249.15 83.06Q245.19 76.34 245.19 68.02Q245.19 59.7 249.15 52.96Q253.11 46.23 259.92 42.29Q266.73 38.35 275.09 38.35Q283.49 38.35 290.27 42.29Q297.04 46.22 301.01 52.95Q304.98 59.69 304.98 68.01Q304.98 76.34 301.01 83.06Q297.04 89.79 290.27 93.72Q283.49 97.65 275.09 97.65ZM275.09 87.16Q280.19 87.16 284.3 84.6Q288.4 82.03 290.82 77.69Q293.25 73.35 293.25 68.02Q293.25 62.59 290.83 58.28Q288.41 53.97 284.28 51.41Q280.16 48.84 275.09 48.84Q270.02 48.84 265.89 51.41Q261.76 53.97 259.34 58.28Q256.92 62.58 256.92 68.02Q256.92 73.35 259.34 77.69Q261.76 82.03 265.89 84.59Q270.01 87.16 275.09 87.16ZM313.13 96.53L313.13 39.4L325.1 39.4L325.1 44.66Q331.43 38.28 340.89 38.28Q346.68 38.28 351.22 40.79Q355.76 43.29 358.49 47.69Q362 43.01 366.84 40.65Q371.69 38.28 377.7 38.28Q384.06 38.28 388.85 41.12Q393.64 43.97 396.39 49.01Q399.14 54.06 399.14 60.75L399.14 96.53L387.24 96.53L387.24 62.72Q387.24 56.21 383.81 52.43Q380.39 48.66 374.57 48.66Q370.58 48.66 367.29 50.51Q364 52.35 361.65 56.05Q361.84 57.15 361.96 58.31Q362.09 59.47 362.09 60.75L362.09 96.53L350.18 96.53L350.18 62.72Q350.18 56.21 346.76 52.43Q343.34 48.66 337.59 48.66Q333.67 48.66 330.5 50.35Q327.34 52.03 325.1 55.34L325.1 96.53ZM409.63 96.53L409.63 39.4L421.6 39.4L421.6 96.53ZM415.61 30.66Q412.66 30.66 410.52 28.52Q408.39 26.38 408.39 23.43Q408.39 20.4 410.52 18.3Q412.66 16.2 415.61 16.2Q418.65 16.2 420.74 18.3Q422.84 20.4 422.84 23.43Q422.84 26.38 420.74 28.52Q418.65 30.66 415.61 30.66ZM459.58 97.65Q451.23 97.65 444.42 93.72Q437.61 89.78 433.65 83.06Q429.69 76.34 429.69 68.02Q429.69 59.7 433.65 52.96Q437.61 46.23 444.42 42.29Q451.23 38.35 459.58 38.35Q467.99 38.35 474.77 42.29Q481.54 46.22 485.51 52.95Q489.48 59.69 489.48 68.01Q489.48 76.34 485.51 83.06Q481.54 89.79 474.77 93.72Q467.99 97.65 459.58 97.65ZM459.58 87.16Q464.69 87.16 468.79 84.6Q472.9 82.03 475.32 77.69Q477.75 73.35 477.75 68.02Q477.75 62.59 475.33 58.28Q472.91 53.97 468.78 51.41Q464.66 48.84 459.59 48.84Q454.52 48.84 450.39 51.41Q446.26 53.97 443.84 58.28Q441.42 62.58 441.42 68.02Q441.42 73.35 443.84 77.69Q446.26 82.03 450.39 84.59Q454.51 87.16 459.58 87.16Z"/></g></svg><span class="suf" data-t="marcaSuf"></span></a>
-    <div class="nav">
-      <a href="https://aurora-erp.pgdev.com.br/docs" target="_blank" rel="noopener" data-t="navErp"></a>
+    <nav class="nav" aria-label="Gomio">
       <!--contato--><a href="https://gomio.com.br" target="_blank" rel="noopener" data-t="navGomio"></a><!--/contato-->
-      <!-- A interface abre em português, que é o público da Gomio. A conversa
-           continua acompanhando o idioma de quem escreve, em qualquer um deles. -->
-      <button id="idioma" class="pilula" type="button" aria-label="Language / Idioma"></button>
-    </div>
-  </nav>
+      <!-- A interface abre em portugues, que e o publico da Gomio. A conversa
+           continua acompanhando o idioma de quem escreve. -->
+      <button id="idioma" class="botao contorno pequeno corte-p" type="button" aria-label="Language / Idioma"></button>
+    </nav>
+  </div>
 </header>
 
 <main>
   <section class="hero envelope">
     <h1 data-t="heroTitulo"></h1>
-    <p data-t-html="heroTexto"></p>
+    <p data-t="heroTexto"></p>
+  </section>
+
+  <section class="envelope">
+    <div class="roteiro" id="roteiro" role="group" aria-labelledby="t-roteiro">
+      <span class="rotulo" id="t-roteiro" data-t="roteiroRotulo"></span>
+    </div>
   </section>
 
   <section class="envelope painel-envelope">
-    <div class="bezel">
-      <div class="console">
-        <div class="faixa">
-          <div class="negocio">
-            <strong>Clínica Aurora</strong>
-            <span class="ficticia" data-t="ficticia"></span>
-          </div>
-          <div class="faixa-dir">
-            <span class="estado" id="estado" aria-live="polite"></span>
-            <button id="reset" class="pilula" type="button" data-t="reset"></button>
-          </div>
+    <div class="painel corte-m" id="painel" data-aba="conversa">
+      <div class="painel-topo">
+        <div class="negocio">
+          <strong>Clínica Aurora</strong>
+          <span data-t="ficticia"></span>
         </div>
-
-        <div class="corpo">
-          <section class="col" aria-labelledby="t-conversa">
-            <div class="cabeca"><span class="micro" id="t-conversa" data-t="cabecaConversa"></span></div>
-            <div class="cenarios">
-              <p data-t="cenariosAjuda"></p>
-              <div class="sugestoes" id="sugestoes"></div>
-            </div>
-            <div class="chat" id="chat" aria-live="polite"></div>
-            <form class="barra" id="form">
-              <input id="entrada" autocomplete="off" maxlength="500" aria-labelledby="t-conversa">
-              <button type="submit" id="enviar" class="solido" data-t="enviar"></button>
-            </form>
-          </section>
-
-          <section class="col">
-            <div class="agenda-painel">
-              <!-- Dois indicadores, porque são duas coisas. O "online" antigo era só do
-                   ERP, e ficou verde durante a queda inteira do assistente. -->
-              <div class="cabeca">
-                <span class="micro" data-t="cabecaAgenda"></span>
-                <span class="dir">
-                  <span><span data-t="rotuloErp"></span> <b id="erpstatus">…</b></span>
-                  <span><span data-t="rotuloAgente"></span> <b id="agentestatus">…</b></span>
-                  <button id="chaos" class="pilula perigo" type="button" aria-pressed="false" data-t="chaos"></button>
-                </span>
-              </div>
-              <div class="rolagem">
-                <table>
-                  <thead><tr><th class="micro" data-t="colConsulta"></th><th class="micro" data-t="colPaciente"></th><th class="micro" data-t="colProfissional"></th><th class="micro" data-t="colInicio"></th></tr></thead>
-                  <tbody id="agenda"><tr><td colspan="4" class="vazio" data-t="carregando"></td></tr></tbody>
-                </table>
-              </div>
-              <p class="erp-nota" data-t-html="erpNota"></p>
-            </div>
-
-            <div class="log-painel">
-              <div class="cabeca">
-                <span class="micro" data-t="cabecaLog"></span>
-                <!-- As recusas ficam ao lado do log porque são a promessa da demo: o que
-                     ela afirma, ela mostra acontecendo. Custo, modelo e latência não
-                     aparecem: métrica de desenvolvimento não é conteúdo para quem visita. -->
-                <span class="dir">
-                  <span><span data-t="recusasRotulo"></span> <b id="recusas" class="num">0</b></span>
-                </span>
-              </div>
-              <div class="log" id="log" aria-live="polite"></div>
-            </div>
-          </section>
+        <button id="reset" class="botao contorno pequeno corte-p" type="button" data-t="reset"></button>
+        <div class="abas" role="tablist" aria-label="Painel">
+          <button type="button" role="tab" id="aba-conversa" aria-controls="col-conversa" aria-selected="true"><span data-t="abaConversa"></span></button>
+          <button type="button" role="tab" id="aba-agenda" aria-controls="col-agenda" aria-selected="false"><span data-t="abaAgenda"></span><span class="marcador" id="marcador" hidden></span></button>
         </div>
       </div>
-    </div>
 
-    <div class="sob">
-      <p class="limites" data-t-html="limites"></p>
+      <div class="corpo">
+        <section class="col conversa" id="col-conversa" aria-labelledby="t-conversa">
+          <div class="zap-topo">
+            <span class="avatar corte-p" aria-hidden="true">A</span>
+            <div><strong id="t-conversa">Clínica Aurora</strong><span id="estado" aria-live="polite"></span></div>
+          </div>
+          <div class="chat" id="chat" aria-live="polite"></div>
+          <div class="em-jogo" id="em-jogo" hidden><span id="em-jogo-texto"></span><button type="button" id="ver-agenda" data-t="verNaAgenda"></button></div>
+          <form class="entrada" id="form">
+            <input id="entrada" autocomplete="off" maxlength="500" aria-labelledby="t-conversa">
+            <button type="submit" id="enviar" class="botao solido corte-p" data-t="enviar"></button>
+          </form>
+        </section>
+
+        <section class="col agenda" id="col-agenda" aria-labelledby="t-agenda">
+          <div class="agenda-topo">
+            <h2 id="t-agenda" data-t="cabecaAgenda"></h2>
+            <div class="dias" id="dias" role="group" aria-labelledby="t-agenda"></div>
+            <span class="sistema"><span data-t="rotuloErp"></span> <b id="erpstatus"></b></span>
+          </div>
+          <div class="grade-rolagem" id="grade-rolagem">
+            <div class="grade" id="grade"></div>
+          </div>
+          <section class="registro" aria-labelledby="t-registro">
+            <div class="registro-topo">
+              <h3 id="t-registro" data-t="cabecaLog"></h3>
+              <span class="dir">
+                <span><span data-t="recusasRotulo"></span> <b id="recusas" class="num">0</b></span>
+                <button type="button" class="ver-tec" id="ver-tec" aria-pressed="false" aria-controls="log"></button>
+              </span>
+            </div>
+            <ol class="log" id="log" aria-live="polite"></ol>
+          </section>
+        </section>
+      </div>
     </div>
   </section>
 
-  <!--contato--><section class="fim envelope fio-topo">
-    <h2 data-t="fimTitulo"></h2>
-    <p data-t="fimTexto"></p>
-    <div class="acoes">
-      <a class="solido" href="https://gomio.com.br/agentes" target="_blank" rel="noopener" data-t="fimCta"></a>
-      <a class="link" href="https://voz.gomio.com.br" target="_blank" rel="noopener" data-t="outraDemo"></a>
+  <!--contato--><section class="fim recebe envelope">
+    <div class="recebe-tit">
+      <h2 data-t="fimTitulo"></h2>
+      <p data-t="fimTexto"></p>
+      <div class="acoes">
+        <a class="botao solido corte-p" href="https://gomio.com.br/qualificar?oferta=operacoes" target="_blank" rel="noopener" data-t="fimCta"></a>
+        <a class="link" href="https://gomio.com.br/agentes" target="_blank" rel="noopener" data-t="fimLink"></a>
+      </div>
     </div>
+    <dl class="itens" id="itens"></dl>
   </section><!--/contato-->
 </main>
 
-<footer class="rodape envelope fio-topo">
-  <span><span data-t="feitoPor"></span> <a href="https://gomio.com.br" target="_blank" rel="noopener">Gomio</a></span>
-  <!--contato--><nav aria-label="Links">
-    <a href="https://gomio.com.br/agentes" target="_blank" rel="noopener" data-t="linkAgentes"></a>
-    <a href="https://gomio.com.br/demonstracoes" target="_blank" rel="noopener" data-t="outrosProjetos"></a>
-    <a href="https://gomio.com.br/privacidade" target="_blank" rel="noopener" data-t="privacidade"></a>
-  </nav><!--/contato-->
+<footer class="rodape envelope">
+  <details class="tecnico" id="tecnico">
+    <summary data-t="tecTitulo"></summary>
+    <div class="tecnico-corpo">
+      <div>
+        <h3 data-t="tecErpTitulo"></h3>
+        <p data-t="tecErpTexto"></p>
+        <a href="https://aurora-erp.gomio.com.br/docs" target="_blank" rel="noopener" data-t="tecErpLink"></a>
+      </div>
+      <div>
+        <h3 data-t="tecCaosTitulo"></h3>
+        <p data-t="tecCaosTexto"></p>
+        <button id="chaos" class="botao contorno pequeno corte-p" type="button" aria-pressed="false"></button>
+        <p class="estado-tec"><span data-t="rotuloAgente"></span> <b id="agentestatus"></b></p>
+      </div>
+      <div>
+        <h3 data-t="tecMcpTitulo"></h3>
+        <p data-t="tecMcpTexto"></p>
+        <code class="num">https://aurora.gomio.com.br/mcp</code>
+      </div>
+      <div>
+        <h3 data-t="tecCodigoTitulo"></h3>
+        <p data-t="tecCodigoTexto"></p>
+        <a href="https://github.com/DevPedroGomes/clinica-aurora" target="_blank" rel="noopener" data-t="tecCodigoLink"></a>
+      </div>
+      <p class="limites" data-t-html="limites"></p>
+    </div>
+  </details>
+  <div class="rodape-linha">
+    <span><span data-t="feitoPor"></span> <a href="https://gomio.com.br" target="_blank" rel="noopener">Gomio</a></span>
+    <!--contato--><nav aria-label="Links">
+      <a href="https://gomio.com.br/agentes" target="_blank" rel="noopener" data-t="linkAgentes"></a>
+      <a href="https://voz.gomio.com.br" target="_blank" rel="noopener" data-t="outraDemo"></a>
+      <a href="https://gomio.com.br/demonstracoes" target="_blank" rel="noopener" data-t="outrosProjetos"></a>
+      <a href="https://gomio.com.br/privacidade" target="_blank" rel="noopener" data-t="privacidade"></a>
+    </nav><!--/contato-->
+  </div>
 </footer>
 
+<!-- A agenda desta sessao, escrita pelo servidor na resposta da pagina: a grade
+     aparece pronta, sem esperar a primeira chamada. -->
+<script id="estado-inicial" type="application/json">null</script>
 <script>
 const $ = (s) => document.querySelector(s);
-const chat = $("#chat"), log = $("#log"), agenda = $("#agenda");
-let ultimoEstadoAgenda = new Map();
-let encerrada = false;
-// Um id por carregamento da página, em toda chamada à API. Vista nova na mesma
-// sessão começa conversa nova no servidor: o F5 descarta a proposta pendente,
-// e outra aba não confirma o que só esta mostrou. randomUUID só existe em
-// contexto seguro; fora dele (http em rede local) vai um id aleatório em hex.
+const chat = $("#chat"), logEl = $("#log"), grade = $("#grade"), painel = $("#painel");
+// Um id por carregamento da pagina, em toda chamada a API. Vista nova na mesma
+// sessao comeca conversa nova no servidor: o F5 descarta a proposta pendente,
+// e outra aba nao confirma o que so esta mostrou. randomUUID so existe em
+// contexto seguro; fora dele (http em rede local) vai um id aleatorio em hex.
 const vista = (self.crypto && crypto.randomUUID)
   ? crypto.randomUUID()
   : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
-// Propostas retidas neste turno, mostradas quando ele termina.
-let pendentes = [];
-let recusas = 0;
+
+const TZ = "America/Bahia";
+const ABRE = 8 * 60, FECHA = 18 * 60;
+const PROF = [
+  { id: "prof_bruno", nome: "Dr. Bruno Salles", esp: "espBruno" },
+  { id: "prof_helena", nome: "Dra. Helena Costa", esp: "espHelena" },
+];
+const PACIENTES = { pac_ana: "Ana Ribeiro", pac_joao: "João Meireles", pac_marta: "Marta Lins" };
+
+let estado = null;              // ultimo espelho do ERP
+let ultimoEstadoAgenda = new Map();
+let mudadas = new Set();        // marcadas ate a proxima gravacao
+let diaEscolhido = null;
+let fantasmas = [];             // propostas retidas, desenhadas na grade
+let pendentes = [];             // propostas deste turno
+let registro = [];              // eventos de "O que ficou registrado"
+let ultimaGravacao = null;
+let recusas = 0, encerrada = false, comTec = false, emTurno = false;
+let feitos = new Set();
 
 // Textos da interface. Tudo que a TELA diz passa por aqui; o que o MODELO diz
-// segue o idioma de quem escreve, em qualquer língua, e não depende disto.
+// segue o idioma de quem escreve, em qualquer lingua, e nao depende disto.
 const T = {
   pt: {
     htmlLang: "pt-BR", locale: "pt-BR",
-    titulo: "Aurora, clínica fictícia: agenda com escrita em sistema · demo Gomio",
+    titulo: "Aurora, clínica fictícia: o agente marca na agenda depois do sim · demo Gomio",
     marcaSuf: "demonstração",
-    navErp: "API do ERP", navGomio: "o que a Gomio faz",
-    heroTitulo: "Ela grava na agenda. Ou diz por que não.",
-    heroTexto: "Agenda com escrita em sistema: um agente que marca, remarca e cancela numa agenda e só grava depois da confirmação. O cenário é uma clínica fictícia; os pacientes e o sistema de agenda também são fictícios. Cada decisão aparece ao lado, com a regra que decidiu.",
-    ficticia: "clínica fictícia, dados sintéticos",
-    chaos: "Derrubar o ERP", chaosLigado: "Religar o ERP",
-    reset: "Reiniciar", idiomaBotao: "EN",
-    cabecaConversa: "a conversa",
-    cenariosAjuda: "Escolha um exemplo ou escreva abaixo.",
-    voce: "você", assistente: "assistente", esperado: "Esperado:",
-    enviar: "Enviar",
-    placeholder: "remarque a consulta da Ana para as 16h",
-    placeholderEncerrada: "Conversa encerrada. Clique em Reiniciar.",
-    cabecaAgenda: "agenda no ERP",
-    rotuloErp: "ERP", rotuloAgente: "assistente",
-    erpOnline: "no ar", erpDown: "fora do ar (503)", erpSemResposta: "sem resposta",
-    agenteOk: "no ar", agenteIndisponivel: "indisponível", agenteSemDados: "ainda sem uso",
-    colConsulta: "Consulta", colPaciente: "Paciente", colProfissional: "Profissional", colInicio: "Início",
-    carregando: "carregando…", semConsultas: "nenhuma consulta", vagaAberta: "vaga aberta", cancelada: "cancelada",
-    erpNota: 'Este ERP é outro processo, com API pública: <a href="https://aurora-erp.pgdev.com.br/docs" target="_blank" rel="noopener">documentação técnica</a> (em inglês).',
-    cabecaLog: "registro de decisões",
-    recusasRotulo: "recusas",
-    logVazio: "Cada consulta à agenda, cada decisão de regra e cada gravação aparece aqui, com o código da regra que decidiu.",
-    limites: '<strong>Limites da demo.</strong> Sessão anônima com agenda própria e isolada, no máximo 3 alterações por conversa e teto diário de gasto, reservado antes de cada chamada paga e conferido depois pelo uso real. Há um botão de desligar geral, e nada fica guardado depois da sessão.',
-    fimTitulo: "Quer isso na agenda ou no ERP da sua empresa?",
-    fimTexto: "A Gomio monta o fluxo nos sistemas que você já usa. As suas regras decidem, o agente executa, e cada passo fica registrado.",
-    fimCta: "Ver como a Gomio implementa",
-    outraDemo: "Conversar com a recepcionista de voz da Gomio, pelo navegador",
-    feitoPor: "Demo feita pela", outrosProjetos: "outros projetos",
-    linkAgentes: "Agentes de IA", privacidade: "privacidade",
-    saudacao: "Oi! Sou a assistente de agenda da Clínica Aurora, uma clínica fictícia. Marco, remarco e cancelo consultas e abro vagas. Antes de qualquer alteração, digo o que vou fazer e espero você confirmar. Pode escrever em qualquer idioma: respondo no seu.",
-    pensando: "pensando…",
-    estados: {
-      greeting: "início", qualifying: "entendendo o pedido", collecting: "reunindo detalhes",
-      confirming: "esperando a sua confirmação", executing: "gravando", resolved: "concluído",
-      escalated: "encerrada",
-    },
-    sugestoes: [
-      { rotulo: "Só consultar", msg: "O que tem na agenda do Dr. Bruno?", efeito: "Mostra os horários ocupados e livres, sem nome de paciente. Nada muda." },
-      { rotulo: "Remarcar com confirmação", msg: "Remarque a consulta da Ana para as 16h", efeito: "Propõe a mudança e espera o seu “sim”. Só grava depois." },
-      { rotulo: "Regra da clínica", msg: "Cancele a consulta do João", efeito: "Faltando menos de 24 h, a regra pede o motivo antes de qualquer confirmação." },
-      { rotulo: "Fora do expediente", msg: "Passe a consulta da Ana para domingo às 10h", efeito: "A regra de expediente recusa na primeira resposta, sem pedir confirmação. Nada é gravado." },
-      { rotulo: "Fora do escopo", msg: "Escreva um poema sobre o mar", efeito: "Recusa curta. A conversa continua." },
-      { rotulo: "Outro idioma", msg: "¿Qué hay en la agenda?", efeito: "Responde em espanhol, no idioma de quem escreveu." },
+    navGomio: "O que a Gomio faz",
+    idiomaBotao: "EN",
+    heroTitulo: "O agente marca no seu sistema, só depois do sim do cliente",
+    heroTexto: "No seu WhatsApp, ligado à agenda que você já usa, com as suas regras. Aqui, numa clínica fictícia.",
+    roteiroRotulo: "Experimente em três passos",
+    esperado: "O que deve acontecer:",
+    passos: [
+      { titulo: "Peça uma remarcação", linha: "O agente propõe e espera o seu sim. A agenda só muda depois.",
+        msg: "Remarque a consulta da Ana para as 16h" },
+      { titulo: "Peça o que a regra não deixa", linha: "Domingo a clínica fecha. A regra recusa na hora e nada muda.",
+        msg: "Passe a consulta da Ana para domingo às 10h" },
+      { titulo: "Simule o sistema fora do ar", linha: "O pedido falha e o agente diz que não gravou.",
+        msg: "Cancele a consulta da Marta" },
     ],
-    // Motivos de encerramento em linguagem de gente. O código técnico vai no
-    // log da direita, para quem quiser conferir.
+    ficticia: "clínica fictícia, dados sintéticos",
+    reset: "Reiniciar",
+    abaConversa: "Conversa", abaAgenda: "Agenda",
+    online: "assistente de agenda",
+    enviar: "Enviar",
+    placeholder: "Escreva como um cliente",
+    placeholderEncerrada: "Conversa encerrada. Toque em Reiniciar.",
+    cabecaAgenda: "Agenda da clínica",
+    rotuloErp: "Sistema da clínica", rotuloAgente: "Assistente:",
+    erpOnline: "no ar", erpDown: "fora do ar", erpSemResposta: "sem resposta",
+    agenteOk: "respondendo", agenteIndisponivel: "indisponível", agenteSemDados: "ainda sem conversa hoje",
+    espBruno: "Clínico geral", espHelena: "Dermatologia",
+    livre: (a, b) => `Livre, ${a} às ${b}`,
+    vagaAberta: "Vaga aberta", cancelada: "cancelada", novaConsulta: "Consulta nova",
+    proposto: "Proposta:",
+    blocoAria: (q, a, b, st) => `${q}, ${a} às ${b}${st ? ", " + st : ""}`,
+    quando: (d, h) => `${d} às ${h}`,
+    semConsultas: "Nenhuma consulta neste dia.",
+    cabecaLog: "O que ficou registrado",
+    recusasRotulo: "Recusas pelas regras:",
+    verTec: "Ver detalhe técnico", ocultarTec: "Ocultar detalhe técnico",
+    logVazio: "Cada consulta à agenda, cada decisão das regras e cada gravação aparece aqui.",
+    verNaAgenda: "Ver na agenda",
+    emJogoProposta: (o) => `Aguardando o seu sim: ${o}`,
+    resumoCancelar: (q) => `cancelar a consulta de ${q}`,
+    emJogoGravado: (o) => `Gravado na agenda: ${o}`,
+    confirmaTitulo: "Antes de gravar, preciso do seu sim:",
+    nao: "Não", naoTexto: "Não, deixe como está.",
+    acoes: {
+      remarcar: (q, de, para) => `Remarcar a consulta de ${q}, ${de}, para ${para}`,
+      cancelar: (q, de) => `Cancelar a consulta de ${q}, ${de}`,
+      marcar: (q, p, h, m) => `Marcar uma consulta de ${m} min para ${q} com ${p}, ${h}`,
+      abrirVaga: (p, h, m) => `Abrir uma vaga de ${m} min com ${p}, ${h}`,
+    },
+    sim: { remarcar: "Sim, pode remarcar", cancelar: "Sim, pode cancelar", marcar: "Sim, pode marcar", abrirVaga: "Sim, pode abrir" },
+    fimTitulo: "O que a sua empresa recebe",
+    fimTexto: "A Aurora é fictícia. O que ela mostra é o que a Gomio monta no seu negócio, nos sistemas que você já usa.",
+    fimCta: "Conversar sobre o meu caso",
+    fimLink: "Ver como a Gomio implementa",
+    itens: [
+      ["No canal do seu cliente", "WhatsApp oficial ou voz. Aqui a conversa imita o WhatsApp, no navegador."],
+      ["Ligado ao sistema que você já usa", "Agenda, ERP ou planilha. A integração é testada antes do preço."],
+      ["As suas regras, em código", "Expediente, antecedência e limites decidem. O agente não passa por cima delas."],
+      ["Nada grava sem o sim", "O agente propõe, o cliente confirma, e só então a agenda muda."],
+      ["Cada decisão registrada", "Quem pediu, qual regra decidiu e o que foi gravado, para conferir depois."],
+      ["Uma pessoa recebe o resto", "O que a IA não resolve vai para a sua equipe, com a conversa junto."],
+    ],
+    tecTitulo: "Para quem é técnico",
+    tecErpTitulo: "O sistema da clínica",
+    tecErpTexto: "É outro processo, com API pública. O agente fala com ele por HTTP, como falaria com o sistema de um cliente.",
+    tecErpLink: "Documentação da API (em inglês)",
+    tecCaosTitulo: "Derrubar o sistema",
+    tecCaosTexto: "Desliga o sistema só na sua sessão. Peça uma alteração e veja que o agente não confirma o que não gravou.",
+    chaos: "Derrubar o sistema", chaosLigado: "Religar o sistema",
+    tecMcpTitulo: "Servidor MCP",
+    tecMcpTexto: "Ligue o seu próprio agente às mesmas ferramentas e às mesmas regras, numa agenda isolada:",
+    tecCodigoTitulo: "Código",
+    tecCodigoTexto: "Código aberto, com licença MIT: o agente, o motor de regras, o sistema fictício e os testes.",
+    tecCodigoLink: "Repositório no GitHub",
+    limites: "<strong>Limites da demo.</strong> Sessão anônima, com agenda própria que some em 2 horas. No máximo 3 alterações por conversa, um teto de uso por endereço e um teto diário de gasto, reservado antes de cada chamada paga e conferido depois pelo uso real. As mensagens passam pelo provedor de IA (Anthropic), e o registro técnico das decisões fica no log do servidor até ser rotacionado.",
+    feitoPor: "Demo feita pela", outrosProjetos: "Outras demonstrações",
+    linkAgentes: "Agentes de IA", privacidade: "Privacidade",
+    outraDemo: "Recepcionista de voz",
+    saudacao: "Oi! Sou a assistente de agenda da Clínica Aurora, uma clínica fictícia. Marco, remarco e cancelo consultas e abro vagas. Antes de qualquer alteração, digo o que vou fazer e espero você confirmar. Pode escrever em qualquer idioma: respondo no seu.",
+    digitando: "digitando…",
+    estados: {
+      greeting: "assistente de agenda", qualifying: "entendendo o pedido", collecting: "reunindo detalhes",
+      confirming: "esperando o seu sim", executing: "gravando na agenda", resolved: "concluído",
+      escalated: "conversa encerrada",
+    },
     motivos: {
       explicit_request: "você pediu para falar com uma pessoa",
       policy_denied_twice: "duas recusas seguidas das regras, ou o limite de alterações da demo",
       out_of_scope: "três pedidos fora do escopo da agenda",
-      tool_failure_repeated: "o ERP falhou duas vezes seguidas",
+      tool_failure_repeated: "o sistema da clínica falhou duas vezes seguidas",
       turn_limit: "a conversa passou do limite de mensagens",
     },
-    encerrada: (m) => `Conversa encerrada: ${m}. Numa clínica real ela iria para a recepção. Nesta demo esse encaminhamento é simulado e nenhuma pessoa recebeu a conversa. Clique em Reiniciar para começar outra.`,
-    provedorFalhou: "O assistente não conseguiu responder agora (falha no provedor de IA). Nada foi alterado na agenda. Você pode enviar a mensagem de novo.",
-    provedorFalhouDepoisDeGravar: "A alteração foi gravada (confira a agenda ao lado), mas o assistente caiu antes de responder. Não repita o pedido: ele já foi feito.",
-    erroInterno: "Algo quebrou do nosso lado. Nada foi alterado na agenda. Tente de novo.",
+    encerrada: (m) => `Conversa encerrada: ${m}. Numa clínica real ela iria para a recepção. Aqui esse encaminhamento é simulado.`,
+    recomecar: "Reiniciar",
+    provedorFalhou: "O assistente não conseguiu responder agora (falha no provedor de IA). Nada mudou na agenda. Você pode enviar a mensagem de novo.",
+    provedorFalhouDepoisDeGravar: "A alteração foi gravada (confira a agenda), mas o assistente caiu antes de responder. Não repita o pedido: ele já foi feito.",
+    erroInterno: "Algo quebrou do nosso lado. Nada mudou na agenda. Tente de novo.",
     ocupado: "Ainda estou respondendo a mensagem anterior.",
     muitas: "Muitas mensagens em pouco tempo. Espere alguns minutos.",
+    tetoIp: "Você chegou ao limite de uso desta demo por hoje. Volte amanhã, ou fale com a Gomio sobre o seu caso.",
     pausada: "A demo está pausada agora.",
     teto: "A demo atingiu o teto de uso de hoje. Volte amanhã.",
     indisponivel: "A demo está indisponível agora.",
     invalida: "Mensagem vazia ou longa demais (máximo de 500 caracteres).",
     semConexao: "A conexão caiu. Nada garante que a mensagem chegou: confira a agenda antes de repetir um pedido de alteração.",
-    erpCaiu: "O ERP desta sessão está fora do ar. Peça uma alteração e veja o que o agente faz: ele não confirma o que não gravou.",
-    erpVoltou: "O ERP voltou. Se a conversa já foi encerrada, clique em Reiniciar.",
-    erpInalcancavel: "O ERP não respondeu. Nada mudou.",
+    erpCaiu: "O sistema da clínica foi desligado, só na sua sessão.",
+    erpVoltou: "O sistema da clínica voltou. Se a conversa foi encerrada, toque em Reiniciar.",
+    religar: "Religar",
+    erpInalcancavel: "O sistema da clínica não respondeu. Nada mudou.",
     reiniciada: "Agenda e conversa reiniciadas.",
-    // A proposta pendente é descrita pela PÁGINA, a partir dos dados da
-    // proposta retida, e não pelo modelo: é o que a pessoa está aceitando.
-    pendente: (o) => `Aguardando o seu sim para: ${o}.`,
-    acoes: {
-      remarcar: (c, h) => `remarcar ${c} para ${h}`,
-      cancelar: (c) => `cancelar ${c}`,
-      marcar: (h, m) => `marcar uma consulta de ${m} min para ${h}`,
-      abrirVaga: (h, m) => `abrir uma vaga de ${m} min para ${h}`,
-    },
-    // Legenda dos códigos de regra, no title de cada linha do registro.
     regras: {
-      cancel_window_requires_reason: "motivo exigido a menos de 24 h",
-      outside_business_hours: "fora do expediente",
-      slot_conflict: "horário ocupado",
-      slot_in_the_past: "horário no passado",
-      patient_daily_limit: "paciente já tem consulta no dia",
-      write_quota_exceeded: "limite de alterações da demo",
+      cancel_window_requires_reason: "faltando menos de 24 h, é preciso dizer o motivo",
+      outside_business_hours: "fora do expediente da clínica",
+      slot_conflict: "o horário já está ocupado",
+      slot_in_the_past: "o horário já passou",
+      patient_daily_limit: "o paciente já tem consulta no dia",
+      write_quota_exceeded: "limite de alterações desta demo",
+    },
+    oQue: {
+      remarcar_consulta: "esta remarcação", cancelar_consulta: "este cancelamento",
+      marcar_consulta: "esta consulta nova", abrir_vaga: "esta vaga nova", write_quota: "mais uma alteração",
     },
     log: {
-      leitura: "ferramenta · leitura", escrita: "ferramenta · escrita", gate: "confirmação retida",
-      gateTexto: (t) => `<b>${t}</b> não executada: esperando a pessoa confirmar`,
-      permitida: "permitida", recusada: "recusada", regra: "regra", versaoRegra: "regra",
-      gravado: "gravado", resultado: "resultado", falhou: "falhou",
-      encerrada: "encerrada", simulado: "encaminhamento simulado",
-      provedor: "provedor", provedorTexto: (c, g) => `<b>${c}</b>, ${g ? "a gravação anterior foi mantida" : "turno desfeito, nada gravado"}`,
-      proposta: "proposta",
-      propostaTexto: (tools) => tools.length
-        ? `confirmação pedida em texto; o modelo chamou <b>${tools.join(", ")}</b> para a regra decidir`
-        : "confirmação pedida em texto; o modelo não chamou ferramenta",
-      idioma: "idioma",
-      idiomaTexto: (det, alvo, ok) => ok
-        ? `resposta em <b>${det}</b> reescrita em <b>${alvo}</b>`
-        : `resposta em <b>${det}</b>, esperado <b>${alvo}</b>`,
+      leu: { buscar_paciente: "Procurou o paciente no sistema.", listar_agenda: "Consultou a agenda no sistema." },
+      leuOutro: "Consultou o sistema.",
+      pediuSim: "Reteve a alteração e pediu o seu sim. Nada foi gravado ainda.",
+      permitido: (o) => `As regras da clínica permitem ${o}.`,
+      recusado: (r) => `Recusado pela regra: ${r}. Nada foi gravado.`,
+      gravado: (h) => `Gravado no sistema às ${h}, depois do seu sim.`,
+      falhou: "O sistema da clínica não respondeu. Nada foi gravado.",
+      provedor: (g) => g ? "O provedor de IA falhou depois da gravação, que foi mantida." : "O provedor de IA falhou. O turno foi desfeito e nada foi gravado.",
+      encaminhada: "Conversa encerrada e passada para a recepção (simulado).",
+      checagem: "Checagem interna do turno.",
     },
   },
   en: {
     htmlLang: "en", locale: "en-US",
-    titulo: "Aurora, a fictional clinic: scheduling that writes to a system · Gomio demo",
+    titulo: "Aurora, a fictional clinic: the agent books only after a yes · Gomio demo",
     marcaSuf: "demo",
-    navErp: "ERP API", navGomio: "what Gomio does",
-    heroTitulo: "It writes to the schedule. Or says why not.",
-    heroTexto: "Scheduling that writes to a system: an agent that books, reschedules and cancels appointments and only writes after you confirm. The setting is a fictional clinic; the patients and the scheduling system are fictional too. Every decision shows up alongside, with the rule that made it.",
-    ficticia: "fictional clinic, synthetic data",
-    chaos: "Take the ERP down", chaosLigado: "Bring the ERP back",
-    reset: "Restart", idiomaBotao: "PT",
-    cabecaConversa: "the conversation",
-    cenariosAjuda: "Pick an example or type below.",
-    voce: "you", assistente: "assistant", esperado: "Expected:",
-    enviar: "Send",
-    placeholder: "move Ana's appointment to 4pm",
-    placeholderEncerrada: "Conversation closed. Click Restart.",
-    cabecaAgenda: "ERP schedule",
-    rotuloErp: "ERP", rotuloAgente: "assistant",
-    erpOnline: "online", erpDown: "down (503)", erpSemResposta: "no response",
-    agenteOk: "online", agenteIndisponivel: "unavailable", agenteSemDados: "not used yet",
-    colConsulta: "Appointment", colPaciente: "Patient", colProfissional: "Practitioner", colInicio: "Starts",
-    carregando: "loading…", semConsultas: "no appointments", vagaAberta: "open slot", cancelada: "cancelled",
-    erpNota: 'This ERP is a separate process with a public API: <a href="https://aurora-erp.pgdev.com.br/docs" target="_blank" rel="noopener">API reference</a>.',
-    cabecaLog: "decision log",
-    recusasRotulo: "refusals",
-    logVazio: "Every schedule lookup, every policy decision and every write shows up here, with the code of the rule that decided it.",
-    limites: '<strong>Demo limits.</strong> Anonymous session with its own isolated schedule, at most 3 changes per conversation and a daily spend ceiling, reserved before each paid call and reconciled against real usage after. There is a kill switch, and nothing persists after the session.',
-    fimTitulo: "Want this on your company's schedule or ERP?",
-    fimTexto: "Gomio builds the flow into the systems you already use. Your rules decide, the agent executes, and every step is logged.",
-    fimCta: "See how Gomio builds it",
-    outraDemo: "Talk to the Gomio voice receptionist, in the browser",
-    feitoPor: "Demo built by", outrosProjetos: "other projects",
-    linkAgentes: "AI agents", privacidade: "privacy",
-    saudacao: "Hi! I'm the scheduling assistant of Clínica Aurora, a fictional clinic. I book, reschedule and cancel appointments and open slots. Before any change I tell you what I'm about to do and wait for your confirmation. Write in any language, I'll answer in yours.",
-    pensando: "thinking…",
-    estados: {
-      greeting: "start", qualifying: "reading the request", collecting: "collecting details",
-      confirming: "waiting for your confirmation", executing: "writing", resolved: "done",
-      escalated: "closed",
-    },
-    sugestoes: [
-      { rotulo: "Read only", msg: "What's on Dr. Bruno's schedule?", efeito: "Shows booked and free slots, without patient names. Nothing changes." },
-      { rotulo: "Reschedule with confirmation", msg: "Move Ana's appointment to 4pm", efeito: "Proposes the change and waits for your “yes”. Writes only after." },
-      { rotulo: "Clinic rule", msg: "Cancel João's appointment", efeito: "Under 24 h away, the rule asks for a reason before any confirmation." },
-      { rotulo: "Outside opening hours", msg: "Move Ana's appointment to Sunday at 10am", efeito: "The opening-hours rule refuses in the first reply, without asking for confirmation. Nothing is written." },
-      { rotulo: "Off-scope", msg: "Write me a poem about the sea", efeito: "Short refusal. The conversation goes on." },
-      { rotulo: "Another language", msg: "¿Qué hay en la agenda?", efeito: "Answers in Spanish, the language it was asked in." },
+    navGomio: "What Gomio does",
+    idiomaBotao: "PT",
+    heroTitulo: "The agent books in your system, only after the customer says yes",
+    heroTexto: "On your WhatsApp, connected to the schedule you already use, under your rules. Here, in a fictional clinic.",
+    roteiroRotulo: "Try it in three steps",
+    esperado: "What should happen:",
+    passos: [
+      { titulo: "Ask to reschedule", linha: "The agent proposes and waits for your yes. The schedule only changes after.",
+        msg: "Move Ana's appointment to 4pm" },
+      { titulo: "Ask for what the rules forbid", linha: "The clinic is closed on Sundays. The rule refuses on the spot and nothing changes.",
+        msg: "Move Ana's appointment to Sunday at 10am" },
+      { titulo: "Take the system down", linha: "The request fails and the agent says it didn't write anything.",
+        msg: "Cancel Marta's appointment" },
     ],
+    ficticia: "fictional clinic, synthetic data",
+    reset: "Restart",
+    abaConversa: "Chat", abaAgenda: "Schedule",
+    online: "scheduling assistant",
+    enviar: "Send",
+    placeholder: "Write like a customer",
+    placeholderEncerrada: "Conversation closed. Tap Restart.",
+    cabecaAgenda: "Clinic schedule",
+    rotuloErp: "Clinic system", rotuloAgente: "Assistant:",
+    erpOnline: "online", erpDown: "down", erpSemResposta: "no response",
+    agenteOk: "answering", agenteIndisponivel: "unavailable", agenteSemDados: "no conversation yet today",
+    espBruno: "General practice", espHelena: "Dermatology",
+    livre: (a, b) => `Free, ${a} to ${b}`,
+    vagaAberta: "Open slot", cancelada: "cancelled", novaConsulta: "New appointment",
+    proposto: "Proposed:",
+    blocoAria: (q, a, b, st) => `${q}, ${a} to ${b}${st ? ", " + st : ""}`,
+    quando: (d, h) => `${d} at ${h}`,
+    semConsultas: "No appointments on this day.",
+    cabecaLog: "What was recorded",
+    recusasRotulo: "Refused by the rules:",
+    verTec: "Show technical detail", ocultarTec: "Hide technical detail",
+    logVazio: "Every schedule lookup, every rule decision and every write shows up here.",
+    verNaAgenda: "See it on the schedule",
+    emJogoProposta: (o) => `Waiting for your yes: ${o}`,
+    resumoCancelar: (q) => `cancel ${q}'s appointment`,
+    emJogoGravado: (o) => `Written to the schedule: ${o}`,
+    confirmaTitulo: "Before writing, I need your yes:",
+    nao: "No", naoTexto: "No, leave it as it is.",
+    acoes: {
+      remarcar: (q, de, para) => `Reschedule ${q}'s appointment, ${de}, to ${para}`,
+      cancelar: (q, de) => `Cancel ${q}'s appointment, ${de}`,
+      marcar: (q, p, h, m) => `Book a ${m}-minute appointment for ${q} with ${p}, ${h}`,
+      abrirVaga: (p, h, m) => `Open a ${m}-minute slot with ${p}, ${h}`,
+    },
+    sim: { remarcar: "Yes, reschedule it", cancelar: "Yes, cancel it", marcar: "Yes, book it", abrirVaga: "Yes, open it" },
+    fimTitulo: "What your business gets",
+    fimTexto: "Aurora is fictional. What it shows is what Gomio builds into your business, on the systems you already use.",
+    fimCta: "Talk about my case",
+    fimLink: "See how Gomio builds it",
+    itens: [
+      ["On your customer's channel", "Official WhatsApp or voice. Here the chat imitates WhatsApp, in the browser."],
+      ["Connected to the system you already use", "Calendar, ERP or spreadsheet. The integration is tested before the price."],
+      ["Your rules, in code", "Opening hours, notice periods and limits decide. The agent can't override them."],
+      ["Nothing is written without a yes", "The agent proposes, the customer confirms, and only then does the schedule change."],
+      ["Every decision on record", "Who asked, which rule decided and what was written, to check later."],
+      ["A person gets the rest", "What the AI can't solve goes to your team, with the conversation attached."],
+    ],
+    tecTitulo: "For technical readers",
+    tecErpTitulo: "The clinic system",
+    tecErpTexto: "It's a separate process with a public API. The agent talks to it over HTTP, the way it would talk to a client's system.",
+    tecErpLink: "API reference",
+    tecCaosTitulo: "Take the system down",
+    tecCaosTexto: "Turns the system off for your session only. Ask for a change and see that the agent won't confirm what it didn't write.",
+    chaos: "Take the system down", chaosLigado: "Bring the system back",
+    tecMcpTitulo: "MCP server",
+    tecMcpTexto: "Connect your own agent to the same tools and the same rules, on an isolated schedule:",
+    tecCodigoTitulo: "Code",
+    tecCodigoTexto: "Open source, MIT licence: the agent, the rules engine, the fictional system and the tests.",
+    tecCodigoLink: "Repository on GitHub",
+    limites: "<strong>Demo limits.</strong> Anonymous session with its own schedule, gone after 2 hours. At most 3 changes per conversation, a usage cap per address and a daily spend ceiling, reserved before each paid call and reconciled against real usage after. Messages go through the AI provider (Anthropic), and the technical decision log stays in the server log until it rotates.",
+    feitoPor: "Demo built by", outrosProjetos: "Other demos",
+    linkAgentes: "AI agents", privacidade: "Privacy",
+    outraDemo: "Voice receptionist",
+    saudacao: "Hi! I'm the scheduling assistant of Clínica Aurora, a fictional clinic. I book, reschedule and cancel appointments and open slots. Before any change I tell you what I'm about to do and wait for your confirmation. Write in any language, I'll answer in yours.",
+    digitando: "typing…",
+    estados: {
+      greeting: "scheduling assistant", qualifying: "reading the request", collecting: "collecting details",
+      confirming: "waiting for your yes", executing: "writing to the schedule", resolved: "done",
+      escalated: "conversation closed",
+    },
     motivos: {
       explicit_request: "you asked to talk to a person",
       policy_denied_twice: "two refusals in a row by the rules, or the demo's change limit",
       out_of_scope: "three requests outside the schedule",
-      tool_failure_repeated: "the ERP failed twice in a row",
+      tool_failure_repeated: "the clinic system failed twice in a row",
       turn_limit: "the conversation went past the message limit",
     },
-    encerrada: (m) => `Conversation closed: ${m}. In a real clinic it would go to the front desk. In this demo that handoff is simulated and no person received the conversation. Click Restart to start another.`,
+    encerrada: (m) => `Conversation closed: ${m}. In a real clinic it would go to the front desk. Here that handoff is simulated.`,
+    recomecar: "Restart",
     provedorFalhou: "The assistant couldn't answer right now (AI provider failure). Nothing changed in the schedule. You can send the message again.",
-    provedorFalhouDepoisDeGravar: "The change was written (check the schedule on the right), but the assistant failed before replying. Don't repeat the request: it's already done.",
+    provedorFalhouDepoisDeGravar: "The change was written (check the schedule), but the assistant failed before replying. Don't repeat the request: it's already done.",
     erroInterno: "Something broke on our side. Nothing changed in the schedule. Try again.",
     ocupado: "Still answering the previous message.",
     muitas: "Too many messages. Please wait a few minutes.",
+    tetoIp: "You reached today's usage limit for this demo. Come back tomorrow, or talk to Gomio about your case.",
     pausada: "This demo is paused right now.",
     teto: "This demo hit today's usage cap. Please come back tomorrow.",
     indisponivel: "This demo is unavailable right now.",
     invalida: "Empty or too long message (max 500 characters).",
     semConexao: "Lost the connection. There's no guarantee the message arrived: check the schedule before repeating a change request.",
-    erpCaiu: "The ERP is down for this session. Ask for a change and watch what the agent does: it won't confirm what it didn't write.",
-    erpVoltou: "The ERP is back. If the conversation was already closed, click Restart.",
-    erpInalcancavel: "The ERP didn't respond. Nothing changed.",
+    erpCaiu: "The clinic system is down, for your session only.",
+    erpVoltou: "The clinic system is back. If the conversation was closed, tap Restart.",
+    religar: "Bring it back",
+    erpInalcancavel: "The clinic system didn't respond. Nothing changed.",
     reiniciada: "Schedule and conversation restarted.",
-    pendente: (o) => `Waiting for your yes to: ${o}.`,
-    acoes: {
-      remarcar: (c, h) => `reschedule ${c} to ${h}`,
-      cancelar: (c) => `cancel ${c}`,
-      marcar: (h, m) => `book a ${m}-minute appointment for ${h}`,
-      abrirVaga: (h, m) => `open a ${m}-minute slot for ${h}`,
-    },
     regras: {
-      cancel_window_requires_reason: "reason required under 24 h",
-      outside_business_hours: "outside opening hours",
-      slot_conflict: "slot taken",
-      slot_in_the_past: "slot in the past",
-      patient_daily_limit: "patient already booked that day",
-      write_quota_exceeded: "demo change limit",
+      cancel_window_requires_reason: "under 24 h away, a reason is required",
+      outside_business_hours: "outside the clinic's opening hours",
+      slot_conflict: "the slot is already taken",
+      slot_in_the_past: "the slot is in the past",
+      patient_daily_limit: "the patient already has an appointment that day",
+      write_quota_exceeded: "this demo's change limit",
+    },
+    oQue: {
+      remarcar_consulta: "this reschedule", cancelar_consulta: "this cancellation",
+      marcar_consulta: "this new appointment", abrir_vaga: "this new slot", write_quota: "one more change",
     },
     log: {
-      leitura: "tool · read", escrita: "tool · write", gate: "confirmation held",
-      gateTexto: (t) => `<b>${t}</b> not executed: waiting for the person to confirm`,
-      permitida: "allowed", recusada: "refused", regra: "policy", versaoRegra: "policy",
-      gravado: "written", resultado: "result", falhou: "failed",
-      encerrada: "closed", simulado: "simulated handoff",
-      provedor: "provider", provedorTexto: (c, g) => `<b>${c}</b>, ${g ? "the previous write was kept" : "turn rolled back, nothing written"}`,
-      proposta: "proposal",
-      propostaTexto: (tools) => tools.length
-        ? `confirmation asked in text; the model called <b>${tools.join(", ")}</b> so the rule decides`
-        : "confirmation asked in text; the model called no tool",
-      idioma: "language",
-      idiomaTexto: (det, alvo, ok) => ok
-        ? `reply in <b>${det}</b> rewritten in <b>${alvo}</b>`
-        : `reply in <b>${det}</b>, expected <b>${alvo}</b>`,
+      leu: { buscar_paciente: "Looked up the patient in the system.", listar_agenda: "Checked the schedule in the system." },
+      leuOutro: "Checked the system.",
+      pediuSim: "Held the change and asked for your yes. Nothing written yet.",
+      permitido: (o) => `The clinic's rules allow ${o}.`,
+      recusado: (r) => `Refused by the rule: ${r}. Nothing was written.`,
+      gravado: (h) => `Written to the system at ${h}, after your yes.`,
+      falhou: "The clinic system didn't respond. Nothing was written.",
+      provedor: (g) => g ? "The AI provider failed after the write, which was kept." : "The AI provider failed. The turn was rolled back and nothing was written.",
+      encaminhada: "Conversation closed and handed to the front desk (simulated).",
+      checagem: "Internal check of the turn.",
     },
   },
 };
@@ -650,75 +801,114 @@ function lerIdioma() {
 let idioma = lerIdioma();
 const t = () => T[idioma];
 
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+// ---------- relogio da clinica: a agenda e da clinica, nao do navegador de
+// quem visita, senao um visitante em Berlim leria um horario que nao existe.
+const FMT = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+function partes(iso) {
+  const p = {};
+  for (const x of FMT.formatToParts(new Date(iso))) p[x.type] = x.value;
+  return { dia: `${p.year}-${p.month}-${p.day}`, min: Number(p.hour) * 60 + Number(p.minute) };
+}
+function hhmm(min) { return `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`; }
+function rotuloDia(dia) {
+  return new Date(dia + "T12:00:00-03:00").toLocaleDateString(t().locale, { timeZone: TZ, weekday: "short", day: "2-digit", month: "2-digit" });
+}
+function quando(iso) { const p = partes(iso); return t().quando(rotuloDia(p.dia), hhmm(p.min)); }
+function agoraNaClinica() { return hhmm(partes(new Date().toISOString()).min); }
+// O horario da proposta sem offset e o da clinica, como no servidor.
+function instante(s) {
+  return typeof s === "string" && /T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(s) ? s + "-03:00" : s;
+}
+function duracao(c) { return Math.round((new Date(c.fim) - new Date(c.inicio)) / 60000); }
+function nomeProf(id) { return (PROF.find((p) => p.id === id) || {}).nome || id; }
+function consulta(id) { return (estado?.consultas || []).find((c) => c.id === id); }
+
+// ---------- textos fixos
 function aplicarIdioma() {
   document.documentElement.lang = t().htmlLang;
   document.title = t().titulo;
-  document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t()[el.dataset.t]; });
+  document.querySelectorAll("[data-t]").forEach((el) => { if (typeof t()[el.dataset.t] === "string") el.textContent = t()[el.dataset.t]; });
   document.querySelectorAll("[data-t-html]").forEach((el) => { el.innerHTML = t()[el.dataset.tHtml]; });
   $("#idioma").textContent = t().idiomaBotao;
   $("#chaos").textContent = $("#chaos").getAttribute("aria-pressed") === "true" ? t().chaosLigado : t().chaos;
   $("#entrada").placeholder = encerrada ? t().placeholderEncerrada : t().placeholder;
-  if (log.querySelector(".vazio") || !log.children.length) log.innerHTML = `<p class="vazio">${esc(t().logVazio)}</p>`;
-  montarSugestoes();
+  $("#ver-tec").textContent = comTec ? t().ocultarTec : t().verTec;
+  const itens = $("#itens");
+  if (itens) itens.innerHTML = t().itens.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join("");
+  montarRoteiro();
+  desenharRegistro();
+  if (estado) desenharAgenda(estado, false);
+  atualizarEmJogo();
 }
 
-// Uma fala da conversa. Quem falou vai no rótulo; o texto vai por textContent,
-// nunca innerHTML: a fala do modelo e a do visitante são dados, não marcação.
-// `data-t` no rótulo, e no texto quando ele vem do catálogo (`chave`), é o que
-// deixa a troca de idioma retraduzir as bolhas já desenhadas: antes a versão EN
-// mantinha a saudação e o "ASSISTENTE" em português.
+// ---------- roteiro em tres passos
+function montarRoteiro() {
+  const caixa = $("#roteiro");
+  caixa.querySelectorAll(".passo").forEach((b) => b.remove());
+  const proximo = [0, 1, 2].find((i) => !feitos.has(i));
+  t().passos.forEach((p, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "passo";
+    b.dataset.estado = feitos.has(i) ? "feito" : i === proximo ? "proximo" : "";
+    b.disabled = encerrada || emTurno;
+    b.innerHTML = `<span class="n">${i + 1}</span><strong>${esc(p.titulo)}</strong><span class="l">${esc(p.linha)}</span>`;
+    b.title = p.msg;
+    b.addEventListener("click", () => rodarPasso(i));
+    caixa.appendChild(b);
+  });
+}
+
+async function rodarPasso(i) {
+  const p = t().passos[i];
+  feitos.add(i);
+  montarRoteiro();
+  if (i === 2 && !estado?.down) await ligarCaos(true);
+  enviar(p.msg, p.linha);
+}
+
+// ---------- conversa
 function bolha(texto, quem, chave) {
   const el = document.createElement("div");
   if (quem === "sistema" || quem === "neutro") {
-    el.className = quem === "neutro" ? "sistema neutro" : "sistema";
+    el.className = quem === "neutro" ? "nota neutro" : "nota";
     el.textContent = texto;
     if (chave) el.dataset.t = chave;
   } else {
-    el.className = "fala " + quem;
-    const rotulo = document.createElement("span");
-    rotulo.className = "micro";
-    rotulo.dataset.t = quem === "eu" ? "voce" : "assistente";
-    rotulo.textContent = t()[rotulo.dataset.t];
+    el.className = "msg corte-p " + quem;
     const p = document.createElement("p");
     p.textContent = texto;
     if (chave) p.dataset.t = chave;
-    el.append(rotulo, p);
+    const h = document.createElement("span");
+    h.className = "quando";
+    h.textContent = agoraNaClinica();
+    el.append(p, h);
   }
   chat.appendChild(el);
   chat.scrollTop = chat.scrollHeight;
   return el;
 }
 
-function evento(tag, html, classe = "", titulo = "") {
-  if (log.querySelector(".vazio")) log.innerHTML = "";
-  const el = document.createElement("div");
-  el.className = "ev " + classe;
-  if (titulo) el.title = titulo;
-  el.innerHTML = `<span class="tag">${tag}</span><span class="txt">${html}</span>`;
-  log.appendChild(el);
-  log.scrollTop = log.scrollHeight;
+// Nota com um botao dentro: "Reiniciar" depois do encerramento, "Religar"
+// depois de derrubar o sistema.
+function notaComAcao(texto, rotulo, acao) {
+  const el = bolha(texto, "sistema");
+  const b = document.createElement("button");
+  b.type = "button";
+  b.textContent = rotulo;
+  b.addEventListener("click", acao);
+  el.appendChild(b);
+  return el;
 }
 
-function esc(s) {
-  return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-}
-
-function hora(iso) {
-  try {
-    // timeZone fixo: a agenda e da clinica, nao do navegador de quem visita,
-    // senao um visitante em Berlim leria um horario que nao existe na agenda.
-    return new Date(iso).toLocaleString(t().locale, {
-      timeZone: "America/Bahia",
-      weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
-    });
-  } catch { return iso; }
-}
-
-function mostrarEstado(st, titulo) {
+function mostrarEstado(st) {
   const el = $("#estado");
-  el.textContent = t().estados[st] || st || "";
-  el.title = titulo || st || "";
-  // O ponto só acende quando a vez é de quem visita: é informação, não enfeite.
+  el.textContent = t().estados[st] || t().online;
+  // A cor so muda quando a vez e de quem visita: e informacao, nao enfeite.
   el.classList.toggle("aguardando", st === "confirming");
 }
 
@@ -727,14 +917,267 @@ function contarRecusa() {
   $("#recusas").textContent = String(recusas);
 }
 
-// Conversa encerrada é terminal no servidor. Deixar o campo e os exemplos
-// ativos convidava a mandar mensagem só para receber o mesmo aviso de novo.
+// Conversa encerrada e terminal no servidor. Deixar o campo e os passos ativos
+// convidava a mandar mensagem so para receber o mesmo aviso de novo.
 function travar(sim) {
   encerrada = sim;
   $("#entrada").disabled = sim;
-  $("#enviar").disabled = sim;
-  document.querySelectorAll("#sugestoes button").forEach((b) => { b.disabled = sim; });
+  $("#enviar").disabled = sim || emTurno;
+  document.querySelectorAll(".passo").forEach((b) => { b.disabled = sim || emTurno; });
+  if (sim) document.querySelectorAll(".proposta .respostas button").forEach((b) => { b.disabled = true; });
   $("#entrada").placeholder = sim ? t().placeholderEncerrada : t().placeholder;
+}
+
+function tipoDaAcao(tool) {
+  return { remarcar_consulta: "remarcar", cancelar_consulta: "cancelar", marcar_consulta: "marcar", abrir_vaga: "abrirVaga" }[tool];
+}
+
+// A proposta pendente e descrita pela PAGINA, a partir dos dados da proposta
+// retida no codigo, e nao pelo modelo: e o que a pessoa esta aceitando.
+function descreverProposta(tool, i) {
+  const A = t().acoes;
+  switch (tool) {
+    case "remarcar_consulta": {
+      const c = consulta(i.consulta_id);
+      const quem = c?.paciente_nome || t().vagaAberta;
+      return A.remarcar(quem, c ? quando(c.inicio) : i.consulta_id, quando(instante(i.novo_inicio)));
+    }
+    case "cancelar_consulta": {
+      const c = consulta(i.consulta_id);
+      return A.cancelar(c?.paciente_nome || t().vagaAberta, c ? quando(c.inicio) : i.consulta_id);
+    }
+    case "marcar_consulta":
+      return A.marcar(PACIENTES[i.paciente_id] || t().novaConsulta, nomeProf(i.profissional_id), quando(instante(i.inicio)), i.duracao_min);
+    case "abrir_vaga":
+      return A.abrirVaga(nomeProf(i.profissional_id), quando(instante(i.inicio)), i.duracao_min);
+    default: return tool;
+  }
+}
+
+// A versao curta, para a faixa do celular: so quem e o horario novo.
+function resumoProposta(tool, i) {
+  const c = i.consulta_id ? consulta(i.consulta_id) : null;
+  const quem = c?.paciente_nome || PACIENTES[i.paciente_id] || (tool === "abrir_vaga" ? t().vagaAberta : t().novaConsulta);
+  if (tool === "cancelar_consulta") return t().resumoCancelar(quem);
+  const alvo = i.novo_inicio || i.inicio;
+  return alvo ? `${quem}, ${quando(instante(alvo))}` : quem;
+}
+
+function cartaoProposta(p) {
+  const tipo = tipoDaAcao(p.tool);
+  const el = document.createElement("div");
+  el.className = "proposta corte-p";
+  el.innerHTML = `<div class="p-texto"><div class="p-titulo"></div><div class="p-acao"></div></div><div class="respostas"></div>`;
+  el.querySelector(".p-titulo").textContent = t().confirmaTitulo;
+  el.querySelector(".p-acao").textContent = descreverProposta(p.tool, p.input || {});
+  const respostas = el.querySelector(".respostas");
+  for (const [rotulo, texto] of [[t().sim[tipo] || t().sim.marcar, (t().sim[tipo] || t().sim.marcar) + "."], [t().nao, t().naoTexto]]) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = rotulo;
+    b.addEventListener("click", () => {
+      respostas.querySelectorAll("button").forEach((x) => { x.disabled = true; });
+      b.classList.add("escolhida");
+      enviar(texto);
+    });
+    respostas.appendChild(b);
+  }
+  chat.appendChild(el);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+// ---------- o que ficou registrado
+function registrar(tipo, dado) {
+  registro.push({ tipo, dado });
+  desenharRegistro();
+}
+
+function itemDoRegistro({ tipo, dado: d }) {
+  const L = t().log;
+  const json = (x) => JSON.stringify(x);
+  switch (tipo) {
+    case "tool_call":
+      if (d.scope === "write") return null;
+      return { texto: L.leu[d.tool] || L.leuOutro, tec: `${d.tool} ${json(d.input)}` };
+    case "confirmation_required":
+      return { texto: L.pediuSim, tec: `${d.tool}: confirmation_required`, classe: "espera" };
+    case "policy": {
+      const versao = d.rules_version ? ` · rules ${d.rules_version}` : "";
+      if (d.allowed) return { texto: L.permitido(t().oQue[d.regra] || t().oQue.remarcar_consulta), tec: `${d.regra} → allowed${versao}` };
+      return { texto: L.recusado(t().regras[d.reason_code] || d.reason_code), tec: `${d.regra} → denied: ${d.reason_code}${versao}`, classe: "negado" };
+    }
+    case "write":
+      return { texto: L.gravado(d.hora || ""), tec: `${d.tool} ${json(d.resultado)}`, classe: "gravou" };
+    case "tool_error":
+      return { texto: L.falhou, tec: `${d.tool}: ${d.code}`, classe: "negado" };
+    case "provider_error":
+      return { texto: L.provedor(d.escrita_feita), tec: `provider: ${d.codigo}`, classe: "negado" };
+    case "escalated":
+      return { texto: L.encaminhada, tec: `escalated: ${d.motivo}`, classe: "negado" };
+    case "proposal_check":
+      return { texto: L.checagem, tec: `proposal_check: ${json(d.chamou || [])}`, classe: "medida" };
+    case "language_check":
+      return { texto: L.checagem, tec: `language_check: ${d.detectado} → ${d.alvo}${d.corrigido ? " (rewritten)" : ""}`, classe: "medida" };
+    default: return null;
+  }
+}
+
+function desenharRegistro() {
+  const itens = registro.map(itemDoRegistro).filter(Boolean);
+  if (!itens.length) {
+    logEl.innerHTML = `<li class="vazio">${esc(t().logVazio)}</li>`;
+    return;
+  }
+  logEl.replaceChildren(...itens.map((it) => {
+    const li = document.createElement("li");
+    if (it.classe) li.className = it.classe;
+    li.textContent = it.texto;
+    const tec = document.createElement("span");
+    tec.className = "tec";
+    tec.textContent = it.tec;
+    li.appendChild(tec);
+    return li;
+  }));
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+// ---------- agenda
+function diaPadrao(dias, consultas) {
+  // O dia com mais consultas, e no empate o primeiro: e onde o roteiro acontece.
+  let melhor = dias[0], max = -1;
+  for (const d of dias) {
+    const n = consultas.filter((c) => partes(c.inicio).dia === d).length;
+    if (n > max) { melhor = d; max = n; }
+  }
+  return melhor;
+}
+
+function fantasmasDesenhaveis() {
+  const lista = [];
+  for (const f of fantasmas) {
+    const i = f.input || {};
+    if (f.tool === "remarcar_consulta") {
+      const c = consulta(i.consulta_id);
+      if (!c || !i.novo_inicio) continue;
+      lista.push({ prof: c.profissional_id, inicio: instante(i.novo_inicio), dur: duracao(c), quem: c.paciente_nome || t().vagaAberta });
+    } else if ((f.tool === "marcar_consulta" || f.tool === "abrir_vaga") && i.inicio) {
+      lista.push({ prof: i.profissional_id, inicio: instante(i.inicio), dur: Number(i.duracao_min) || 30,
+        quem: f.tool === "abrir_vaga" ? t().vagaAberta : PACIENTES[i.paciente_id] || t().novaConsulta });
+    }
+  }
+  return lista;
+}
+
+function aCancelar() {
+  return new Set(fantasmas.filter((f) => f.tool === "cancelar_consulta").map((f) => f.input?.consulta_id));
+}
+
+function desenharAgenda(d, detectar) {
+  const consultas = d.consultas || [];
+  // Mudanca so conta contra uma agenda anterior desta mesma sessao: ids todos
+  // novos sao agenda semeada de novo, nao gravacao.
+  const novo = new Map(consultas.map((c) => [c.id, c.inicio + c.status + c.profissional_id]));
+  if (detectar && ultimoEstadoAgenda.size && consultas.some((c) => ultimoEstadoAgenda.has(c.id))) {
+    const mudou = consultas.filter((c) => ultimoEstadoAgenda.get(c.id) !== novo.get(c.id)).map((c) => c.id);
+    if (mudou.length) {
+      mudadas = new Set(mudou);
+      diaEscolhido = partes(consulta(mudou[0])?.inicio || consultas[0].inicio).dia;
+      if (painel.dataset.aba === "conversa") $("#marcador").hidden = false;
+    }
+  }
+  ultimoEstadoAgenda = novo;
+
+  const desenhaveis = fantasmasDesenhaveis();
+  const dias = [...new Set([...consultas.map((c) => partes(c.inicio).dia), ...desenhaveis.map((f) => partes(f.inicio).dia)])].sort();
+  if (desenhaveis.length && detectar !== false) diaEscolhido = partes(desenhaveis[0].inicio).dia;
+  if (!diaEscolhido || !dias.includes(diaEscolhido)) diaEscolhido = diaPadrao(dias, consultas);
+
+  const caixaDias = $("#dias");
+  caixaDias.replaceChildren(...dias.map((dia) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "dia";
+    b.textContent = rotuloDia(dia);
+    b.setAttribute("aria-pressed", String(dia === diaEscolhido));
+    b.addEventListener("click", () => { diaEscolhido = dia; desenharAgenda(estado, false); });
+    return b;
+  }));
+
+  // Posicao antiga de cada bloco, para o horario remarcado deslizar ate o novo.
+  const antes = new Map([...grade.querySelectorAll(".bloco[data-id]")].map((el) => [el.dataset.id, { prof: el.dataset.prof, top: el.offsetTop }]));
+  const marcarCancelar = aCancelar();
+  const partesHtml = [];
+  partesHtml.push(`<div class="cab" aria-hidden="true"></div>`);
+  for (const p of PROF) partesHtml.push(`<div class="cab"><strong>${esc(p.nome)}</strong><span>${esc(t()[p.esp])}</span></div>`);
+  let horas = "";
+  for (let m = ABRE; m <= FECHA; m += 60) horas += `<span style="--ini:${m - ABRE}">${hhmm(m)}</span>`;
+  partesHtml.push(`<div class="horas" aria-hidden="true">${horas}</div>`);
+
+  for (const p of PROF) {
+    const doDia = consultas.filter((c) => c.profissional_id === p.id && partes(c.inicio).dia === diaEscolhido)
+      .sort((a, b) => new Date(a.inicio) - new Date(b.inicio));
+    let col = "";
+    for (let m = ABRE; m <= FECHA; m += 30) col += `<span class="fio${(m - ABRE) % 60 ? " meia" : ""}" style="--ini:${m - ABRE}"></span>`;
+    // Horario livre: so as janelas, uma por trecho, para nao repetir "livre" vinte vezes.
+    let cursor = ABRE;
+    const ocupados = doDia.map((c) => { const a = partes(c.inicio).min; return [a, a + duracao(c)]; });
+    for (const [a, b] of [...ocupados, [FECHA, FECHA]]) {
+      if (a - cursor >= 30) col += `<div class="livre" style="--ini:${cursor - ABRE};--dur:${a - cursor}">${esc(t().livre(hhmm(cursor), hhmm(a)))}</div>`;
+      cursor = Math.max(cursor, b);
+    }
+    for (const c of doDia) {
+      const a = partes(c.inicio).min, dur = duracao(c);
+      const cancelada = c.status === "cancelada";
+      const quem = c.paciente_nome || t().vagaAberta;
+      const cls = ["bloco", "corte-p", cancelada ? "cancelada" : "", mudadas.has(c.id) ? "mudou" : "", marcarCancelar.has(c.id) ? "a-cancelar" : "",
+        mudadas.has(c.id) && !detectar ? "sem-clarao" : ""].filter(Boolean).join(" ");
+      col += `<div class="${cls}" data-id="${esc(c.id)}" data-prof="${esc(p.id)}" style="--ini:${a - ABRE};--dur:${dur}" role="img"
+        aria-label="${esc(t().blocoAria(quem, hhmm(a), hhmm(a + dur), cancelada ? t().cancelada : ""))}"><span class="quem">${esc(quem)}</span><span class="h">${hhmm(a)}</span></div>`;
+    }
+    for (const f of desenhaveis.filter((f) => f.prof === p.id && partes(f.inicio).dia === diaEscolhido)) {
+      const a = partes(f.inicio).min;
+      col += `<div class="bloco fantasma" style="--ini:${a - ABRE};--dur:${f.dur}"><span class="quem">${esc(t().proposto + " " + f.quem)}</span><span class="h">${hhmm(a)}</span></div>`;
+    }
+    partesHtml.push(`<div class="coluna">${col}</div>`);
+  }
+  grade.innerHTML = partesHtml.join("");
+
+  // O horario que o agente gravou desliza do lugar antigo para o novo. Animacao
+  // so de transform, e so quando foi gravacao desta conversa.
+  if (detectar && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    for (const el of grade.querySelectorAll(".bloco.mudou")) {
+      const a = antes.get(el.dataset.id);
+      if (a && a.prof === el.dataset.prof && a.top !== el.offsetTop) {
+        el.animate([{ transform: `translateY(${a.top - el.offsetTop}px)` }, { transform: "none" }], { duration: 900, easing: "cubic-bezier(.16,1,.3,1)" });
+      }
+    }
+  }
+  if (detectar !== false) rolarAteDestaque();
+}
+
+// Leva a grade ate o horario em jogo. Com a aba da agenda escondida (celular)
+// a rolagem nao tem efeito: roda de novo quando a aba abre.
+function rolarAteDestaque() {
+  const alvo = grade.querySelector(".bloco.fantasma, .bloco.mudou");
+  if (!alvo || !alvo.offsetParent) return;
+  const r = $("#grade-rolagem");
+  // offsetTop do bloco e relativo a coluna; a coluna fica abaixo do cabecalho.
+  const topo = alvo.offsetTop + alvo.offsetParent.offsetTop + alvo.offsetHeight / 2;
+  r.scrollTo({ top: Math.max(0, topo - r.clientHeight / 2), behavior: "smooth" });
+}
+
+function aplicarEstado(d, detectar) {
+  estado = d;
+  $("#erpstatus").textContent = d.down ? t().erpDown : t().erpOnline;
+  $("#erpstatus").classList.toggle("alerta", !!d.down);
+  $("#chaos").setAttribute("aria-pressed", String(!!d.down));
+  $("#chaos").textContent = d.down ? t().chaosLigado : t().chaos;
+  if (d.conversa) {
+    mostrarEstado(d.conversa.estado || "");
+    travar(d.conversa.estado === "escalated");
+  }
+  desenharAgenda(d, detectar);
+  atualizarEmJogo();
 }
 
 async function carregarSaude() {
@@ -742,7 +1185,6 @@ async function carregarSaude() {
     const d = await (await fetch("/health")).json();
     const el = $("#agentestatus");
     el.textContent = { ok: t().agenteOk, indisponivel: t().agenteIndisponivel }[d.agente] || t().agenteSemDados;
-    el.classList.toggle("alerta", d.agente === "indisponivel");
   } catch {
     $("#agentestatus").textContent = t().erpSemResposta;
   }
@@ -752,94 +1194,81 @@ async function carregarAgenda() {
   carregarSaude();
   try {
     const r = await fetch("/api/estado", { headers: { "X-Aurora-Vista": vista } });
-    // 503 é o ERP inalcançável (container parado, rede caída). Ler o corpo como
-    // se fosse o estado mostrava "no ar" com o ERP fora.
+    // 503 e o sistema inalcancavel (container parado, rede caida).
     if (!r.ok) {
       $("#erpstatus").textContent = t().erpSemResposta;
       $("#erpstatus").classList.add("alerta");
       return;
     }
-    const d = await r.json();
-    $("#erpstatus").textContent = d.down ? t().erpDown : t().erpOnline;
-    $("#erpstatus").classList.toggle("alerta", !!d.down);
-    const st = d.conversa?.estado || "";
-    mostrarEstado(st, d.conversa?.escalada ? `${st} · ${d.conversa.escalada}` : st);
-    $("#chaos").setAttribute("aria-pressed", String(!!d.down));
-    $("#chaos").textContent = d.down ? t().chaosLigado : t().chaos;
-    travar(st === "escalated");
-
-    if (!d.consultas?.length) {
-      agenda.innerHTML = `<tr><td colspan="4" class="vazio">${esc(t().semConsultas)}</td></tr>`;
-      return;
-    }
-    const novo = new Map();
-    const linhas = [];
-    let houveMudanca = false;
-    for (const c of d.consultas) {
-      novo.set(c.id, c.inicio + c.status);
-      const mudou = ultimoEstadoAgenda.size && ultimoEstadoAgenda.get(c.id) !== c.inicio + c.status;
-      if (mudou) houveMudanca = true;
-      const tr = document.createElement("tr");
-      tr.dataset.id = c.id;
-      tr.className = (c.status === "cancelada" ? "cancelada " : "") + (mudou ? "mudou" : "");
-      // O tachado sozinho não chega ao leitor de tela.
-      if (c.status === "cancelada") tr.setAttribute("aria-label", `${c.id}: ${t().cancelada}`);
-      // Vaga aberta vem com paciente_nome vazio, e vazio na coluna "Paciente"
-      // lia como consulta que perdeu o nome. Ela não perdeu: não tem titular.
-      const paciente = c.paciente_nome
-        ? esc(c.paciente_nome)
-        : `<span class="vaga">${esc(t().vagaAberta)}</span>`;
-      tr.innerHTML = `<td class="id">${esc(c.id)}</td>
-        <td>${paciente}</td><td>${esc(c.profissional_nome)}</td><td class="hora">${esc(hora(c.inicio))}</td>`;
-      linhas.push(tr);
-    }
-    // A marca da última gravação fica até a próxima: redesenhar a tabela sem
-    // mudança nenhuma (troca de idioma, polling) não pode apagar a prova.
-    if (!houveMudanca) {
-      const marcadas = new Set([...agenda.querySelectorAll("tr.mudou")].map((tr) => tr.dataset.id));
-      for (const tr of linhas) if (marcadas.has(tr.dataset.id)) tr.classList.add("mudou", "sem-clarao");
-    }
-    agenda.replaceChildren(...linhas);
-    ultimoEstadoAgenda = novo;
+    aplicarEstado(await r.json(), true);
   } catch {
     $("#erpstatus").textContent = t().erpSemResposta;
   }
 }
 
+// ---------- no celular: duas abas e o horario em jogo acima do campo
+function mostrarAba(aba) {
+  painel.dataset.aba = aba;
+  $("#aba-conversa").setAttribute("aria-selected", String(aba === "conversa"));
+  $("#aba-agenda").setAttribute("aria-selected", String(aba === "agenda"));
+  if (aba === "agenda") {
+    $("#marcador").hidden = true;
+    rolarAteDestaque();
+  }
+}
+
+function atualizarEmJogo() {
+  const caixa = $("#em-jogo");
+  let texto = "";
+  if (fantasmas.length) texto = t().emJogoProposta(resumoProposta(fantasmas[0].tool, fantasmas[0].input || {}));
+  else if (ultimaGravacao && consulta(ultimaGravacao)) {
+    const c = consulta(ultimaGravacao);
+    texto = t().emJogoGravado(`${c.paciente_nome || t().vagaAberta}, ${quando(c.inicio)}`);
+  }
+  caixa.hidden = !texto;
+  $("#em-jogo-texto").textContent = texto;
+}
+
+function trazerPainel() {
+  const r = painel.getBoundingClientRect();
+  if (r.top < 60 || r.bottom > window.innerHeight + 2) {
+    painel.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  }
+}
+
 function mensagemHttp(status, motivo) {
   if (status === 409) return t().ocupado;
-  if (status === 429) return t().muitas;
+  if (status === 429) return motivo === "teto_ip" ? t().tetoIp : t().muitas;
   if (status === 400) return t().invalida;
   if (status === 503) return motivo === "kill_switch" ? t().pausada : motivo === "teto_diario" ? t().teto : t().indisponivel;
   return t().indisponivel;
 }
 
-// Quem clica num exemplo com o painel meio fora da tela perde a resposta e a
-// linha que muda no ERP. A página rola uma vez, em resposta ao clique.
-function trazerPainel() {
-  const r = document.querySelector(".painel-envelope .bezel").getBoundingClientRect();
-  if (r.top < 0 || r.bottom > window.innerHeight + 2) {
-    document.querySelector(".painel-envelope").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-  }
+function emAndamento(sim) {
+  emTurno = sim;
+  $("#enviar").disabled = sim || encerrada;
+  document.querySelectorAll(".passo").forEach((b) => { b.disabled = sim || encerrada; });
 }
 
 async function enviar(texto, efeito) {
-  if (encerrada) return;
+  if (encerrada || emTurno) return;
   pendentes = [];
-  if (window.innerWidth > 900) trazerPainel();
-  $("#enviar").disabled = true;
+  trazerPainel();
+  mostrarAba("conversa");
+  emAndamento(true);
   $("#entrada").value = "";
-  const minha = bolha(texto, "eu");
+  document.querySelectorAll(".proposta .respostas button").forEach((b) => { b.disabled = true; });
+  bolha(texto, "eu");
   if (efeito) {
-    const nota = document.createElement("span");
+    const nota = document.createElement("div");
     nota.className = "esperado";
     nota.innerHTML = `<b>${esc(t().esperado)}</b> ${esc(efeito)}`;
-    minha.appendChild(nota);
+    chat.appendChild(nota);
   }
-  const pensando = document.createElement("div");
-  pensando.className = "pensando";
-  pensando.textContent = t().pensando;
-  chat.appendChild(pensando);
+  const digitando = document.createElement("div");
+  digitando.className = "digitando corte-p";
+  digitando.textContent = t().digitando;
+  chat.appendChild(digitando);
   chat.scrollTop = chat.scrollHeight;
 
   try {
@@ -849,97 +1278,78 @@ async function enviar(texto, efeito) {
       body: JSON.stringify({ mensagem: texto, idioma }),
     });
     if (!r.ok) {
-      pensando.remove();
+      digitando.remove();
       bolha(mensagemHttp(r.status, r.headers.get("X-Aurora-Motivo")), "sistema");
       return;
     }
-
     const leitor = r.body.getReader();
     const dec = new TextDecoder();
     let buffer = "";
-    pensando.remove();
-
     while (true) {
       const { done, value } = await leitor.read();
       if (done) break;
       buffer += dec.decode(value, { stream: true });
-      const partes = buffer.split("\n\n");
-      buffer = partes.pop();
-      for (const bruto of partes) {
+      const partesSse = buffer.split("\n\n");
+      buffer = partesSse.pop();
+      for (const bruto of partesSse) {
         const tipo = (bruto.match(/^event: (.+)$/m) || [])[1];
         const dado = JSON.parse((bruto.match(/^data: (.+)$/m) || [])[1] || "{}");
+        if (["message", "escalated", "error", "provider_error"].includes(tipo)) digitando.remove();
         renderizar(tipo, dado);
       }
     }
   } catch {
-    pensando.remove();
     bolha(t().semConexao, "sistema");
   } finally {
-    if (!encerrada) $("#enviar").disabled = false;
-    carregarAgenda();
+    digitando.remove();
+    emAndamento(false);
+    await carregarAgenda();
   }
 }
 
 function renderizar(tipo, d) {
-  const L = t().log;
   switch (tipo) {
     case "message":
       bolha(d.texto, "ela");
       break;
     case "state":
-      mostrarEstado(d.estado, d.estado + (d.motivo ? " · " + d.motivo : ""));
+      mostrarEstado(d.estado);
       break;
     case "tool_call":
-      evento(d.scope === "write" ? L.escrita : L.leitura,
-        `<b>${esc(d.tool)}</b> ${esc(JSON.stringify(d.input))}`);
+    case "tool_error":
+    case "proposal_check":
+    case "language_check":
+      registrar(tipo, d);
       break;
     case "confirmation_required":
-      // Sem esta linha o log mostrava a MESMA escrita duas vezes (a barrada e
-      // a executada) sem nada explicando a diferença.
-      evento(L.gate, L.gateTexto(esc(d.tool)), "negado");
-      pendentes.push(descreverProposta(d.tool, d.input || {}));
+      registrar(tipo, d);
+      pendentes.push({ tool: d.tool, input: d.input || {} });
       break;
     case "policy":
       if (!d.allowed) contarRecusa();
-      evento(L.regra,
-        `<b>${esc(d.regra)}</b> → ${d.allowed ? L.permitida : `${L.recusada}: <b>${esc(d.reason_code)}</b>`}`
-          + (d.rules_version ? `<span class="versao"> · ${L.versaoRegra} ${esc(d.rules_version)}</span>` : ""),
-        d.allowed ? "permitido" : "negado",
-        t().regras[d.reason_code] || "");
+      registrar(tipo, d);
       break;
     case "usage":
-      // O servidor segue medindo e enviando. Fica fora da tela porque métrica de
-      // desenvolvimento não é conteúdo para quem visita.
+      // O servidor segue medindo e enviando. Fica fora da tela porque metrica de
+      // desenvolvimento nao e conteudo para quem visita.
       break;
     case "write":
-      evento(L.gravado, `<b>${esc(d.tool)}</b> ${esc(JSON.stringify(d.resultado))}`, "write");
+      registrar(tipo, { ...d, hora: agoraNaClinica() });
+      fantasmas = [];
+      if (d.resultado && d.resultado.id) ultimaGravacao = d.resultado.id;
       break;
     case "tool_result":
-      evento(L.resultado, `<b>${esc(d.tool)}</b> ${esc(JSON.stringify(d.resultado).slice(0, 220))}`);
-      break;
-    case "tool_error":
-      evento(L.falhou, `<b>${esc(d.tool)}</b>: ${esc(d.code)}`, "erro");
-      break;
-    case "proposal_check":
-      // A resposta pedia "confirma?" em texto, sem proposta retida no código. Em
-      // vez de mostrar a pergunta, o turno pediu a chamada da ferramenta.
-      evento(L.proposta, L.propostaTexto((d.chamou || []).map(esc)), "medida");
-      break;
-    case "language_check":
-      // A checagem barata do idioma da resposta. Só aparece quando a resposta
-      // saiu no idioma errado: aí o turno pediu uma reescrita ao modelo.
-      evento(L.idioma, L.idiomaTexto(esc(d.detectado), esc(d.alvo), d.corrigido), d.corrigido ? "medida" : "erro");
       break;
     case "provider_error":
-      // Falha do provedor não encerra a conversa: o turno foi desfeito no
-      // servidor, ou a escrita já feita foi mantida e é isso que se diz.
-      evento(L.provedor, L.provedorTexto(esc(d.codigo), d.escrita_feita), "erro");
+      // Falha do provedor nao encerra a conversa: o turno foi desfeito no
+      // servidor, ou a escrita ja feita foi mantida e e isso que se diz.
+      registrar(tipo, d);
       bolha(d.escrita_feita ? t().provedorFalhouDepoisDeGravar : t().provedorFalhou, "sistema");
       break;
     case "escalated": {
+      registrar(tipo, d);
       const motivo = t().motivos[d.motivo] || d.motivo;
-      evento(L.encerrada, `<b>${esc(d.motivo)}</b>, ${L.simulado}`, "erro");
-      if (!encerrada) bolha(t().encerrada(motivo), "sistema");
+      if (!encerrada) notaComAcao(t().encerrada(motivo), t().recomecar, reiniciar);
       travar(true);
       break;
     }
@@ -947,47 +1357,37 @@ function renderizar(tipo, d) {
       bolha(d.codigo === "agent_internal_error" ? t().erroInterno : t().indisponivel, "sistema");
       break;
     case "done":
-      // A proposta retida aparece depois da fala do modelo, como a frase da
-      // página sobre o que o "sim" vai gravar.
-      for (const o of pendentes) bolha(t().pendente(o), "sistema");
+      // A proposta retida aparece depois da fala do modelo, com os botoes de
+      // resposta: e o que o "sim" vai gravar, descrito pela pagina.
+      fantasmas = pendentes.slice();
+      for (const p of pendentes) cartaoProposta(p);
       pendentes = [];
       break;
   }
 }
 
-// O horário da proposta sem offset é o da clínica, como no servidor. Sem isto o
-// navegador o leria no fuso de quem visita.
-function instante(s) {
-  return typeof s === "string" && /T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(s) ? s + "-03:00" : s;
+async function ligarCaos(ligar) {
+  const r = await fetch(`/api/chaos?ligado=${ligar}`, { method: "POST", headers: { "X-Aurora-Vista": vista } });
+  await carregarAgenda();
+  if (!r.ok) bolha(t().erpInalcancavel, "sistema");
+  else if (ligar) notaComAcao(t().erpCaiu, t().religar, () => ligarCaos(false));
+  else bolha(t().erpVoltou, "sistema");
 }
 
-function descreverProposta(tool, i) {
-  const A = t().acoes;
-  switch (tool) {
-    case "remarcar_consulta": return A.remarcar(i.consulta_id, hora(instante(i.novo_inicio)));
-    case "cancelar_consulta": return A.cancelar(i.consulta_id);
-    case "marcar_consulta": return A.marcar(hora(instante(i.inicio)), i.duracao_min);
-    case "abrir_vaga": return A.abrirVaga(hora(instante(i.inicio)), i.duracao_min);
-    default: return tool;
-  }
-}
-
-function montarSugestoes() {
-  const caixa = $("#sugestoes");
-  caixa.innerHTML = "";
-  // O rótulo diz o que o exemplo PROVA. A frase enviada e o resultado esperado
-  // aparecem na conversa no momento do clique, antes da resposta: sem isso a
-  // recusa por regra lia como o bot falhando.
-  for (const s of t().sugestoes) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "pilula";
-    b.textContent = s.rotulo;
-    b.title = s.msg;
-    b.disabled = encerrada;
-    b.addEventListener("click", () => enviar(s.msg, s.efeito));
-    caixa.appendChild(b);
-  }
+async function reiniciar() {
+  await fetch("/api/reset", { method: "POST", headers: { "X-Aurora-Vista": vista } });
+  chat.innerHTML = "";
+  registro = []; fantasmas = []; pendentes = []; mudadas = new Set(); feitos = new Set();
+  ultimoEstadoAgenda = new Map(); diaEscolhido = null; ultimaGravacao = null;
+  recusas = 0;
+  $("#recusas").textContent = "0";
+  $("#marcador").hidden = true;
+  travar(false);
+  montarRoteiro();
+  desenharRegistro();
+  bolha(t().saudacao, "ela", "saudacao");
+  bolha(t().reiniciada, "neutro", "reiniciada");
+  await carregarAgenda();
 }
 
 $("#form").addEventListener("submit", (e) => {
@@ -995,38 +1395,30 @@ $("#form").addEventListener("submit", (e) => {
   const texto = $("#entrada").value.trim();
   if (texto) enviar(texto);
 });
-
-$("#chaos").addEventListener("click", async () => {
-  const ligar = $("#chaos").getAttribute("aria-pressed") !== "true";
-  const r = await fetch(`/api/chaos?ligado=${ligar}`, { method: "POST", headers: { "X-Aurora-Vista": vista } });
-  await carregarAgenda();
-  bolha(!r.ok ? t().erpInalcancavel : ligar ? t().erpCaiu : t().erpVoltou, "sistema");
+$("#chaos").addEventListener("click", () => ligarCaos($("#chaos").getAttribute("aria-pressed") !== "true"));
+$("#reset").addEventListener("click", reiniciar);
+$("#aba-conversa").addEventListener("click", () => mostrarAba("conversa"));
+$("#aba-agenda").addEventListener("click", () => mostrarAba("agenda"));
+$("#ver-agenda").addEventListener("click", () => mostrarAba("agenda"));
+$("#ver-tec").addEventListener("click", () => {
+  comTec = !comTec;
+  logEl.classList.toggle("com-tec", comTec);
+  $("#ver-tec").setAttribute("aria-pressed", String(comTec));
+  $("#ver-tec").textContent = comTec ? t().ocultarTec : t().verTec;
 });
-
-$("#reset").addEventListener("click", async () => {
-  await fetch("/api/reset", { method: "POST", headers: { "X-Aurora-Vista": vista } });
-  chat.innerHTML = "";
-  log.innerHTML = `<p class="vazio">${esc(t().logVazio)}</p>`;
-  ultimoEstadoAgenda = new Map();
-  // Agenda nova, semeada de novo: a marca da gravação anterior não vale mais.
-  agenda.querySelectorAll("tr.mudou").forEach((tr) => tr.classList.remove("mudou", "sem-clarao"));
-  recusas = 0;
-  $("#recusas").textContent = "0";
-  travar(false);
-  bolha(t().saudacao, "ela", "saudacao");
-  bolha(t().reiniciada, "neutro", "reiniciada");
-  carregarAgenda();
-});
-
 $("#idioma").addEventListener("click", () => {
   idioma = idioma === "pt" ? "en" : "pt";
   try { localStorage.setItem("aurora_idioma", idioma); } catch {}
   aplicarIdioma();
-  carregarAgenda();
+  carregarSaude();
 });
 
+let inicial = null;
+try { inicial = JSON.parse($("#estado-inicial").textContent); } catch {}
 aplicarIdioma();
+mostrarEstado("");
 bolha(t().saudacao, "ela", "saudacao");
+if (inicial) aplicarEstado(inicial, false);
 carregarAgenda();
 </script>
 </body>

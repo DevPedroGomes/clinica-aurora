@@ -24,8 +24,11 @@ def test_nenhum_texto_chama_a_agenda_de_verdade():
     assert "agenda de verdade" not in html and "real schedule" not in html
 
 
-def test_rotulos_da_conversa_sao_traduziveis():
-    assert 'dataset.t = quem === "eu" ? "voce" : "assistente"' in html
+def test_falas_do_catalogo_sao_retraduzidas_na_troca_de_idioma():
+    # A saudação e as notas da página levam a chave do catálogo: sem isto a
+    # versão EN mantinha a saudação em português.
+    assert "if (chave) p.dataset.t = chave;" in html
+    assert "if (chave) el.dataset.t = chave;" in html
 
 
 def test_toda_chamada_a_api_leva_a_vista():
@@ -33,7 +36,9 @@ def test_toda_chamada_a_api_leva_a_vista():
 
 
 def test_cancelada_tem_texto_para_leitor_de_tela():
-    assert "aria-label" in html[html.index('c.status === "cancelada"') :][:400]
+    # O tachado sozinho não chega ao leitor de tela: o bloco diz "cancelada".
+    assert 'cancelada ? t().cancelada : ""' in html
+    assert 'role="img"' in html
 
 
 def test_saudacao_diz_que_a_clinica_e_ficticia_nos_dois_idiomas():
@@ -41,23 +46,21 @@ def test_saudacao_diz_que_a_clinica_e_ficticia_nos_dois_idiomas():
     assert "Clínica Aurora, a fictional clinic" in html
 
 
-def test_texto_do_cenario_t5_nos_dois_idiomas():
+def test_primeira_tela_fala_do_resultado_e_da_entrega_nos_dois_idiomas():
+    assert "O agente marca no seu sistema, só depois do sim do cliente" in html
     assert (
-        "Agenda com escrita em sistema: um agente que marca, remarca e cancela numa "
-        "agenda e só grava depois da confirmação. O cenário é uma clínica fictícia; "
-        "os pacientes e o sistema de agenda também são fictícios."
+        "No seu WhatsApp, ligado à agenda que você já usa, com as suas regras. "
+        "Aqui, numa clínica fictícia."
     ) in html
-    assert (
-        "Scheduling that writes to a system: an agent that books, reschedules and "
-        "cancels appointments and only writes after you confirm. The setting is a "
-        "fictional clinic; the patients and the scheduling system are fictional too."
-    ) in html
+    assert "The agent books in your system, only after the customer says yes" in html
+    assert "Here, in a fictional clinic." in html
 
 
 def test_proposta_pendente_e_montada_pela_pagina():
     """O "aguardando o seu sim" sai dos dados da proposta, não do modelo."""
-    assert "Aguardando o seu sim para:" in html
-    assert "Waiting for your yes to:" in html
+    assert "Antes de gravar, preciso do seu sim:" in html
+    assert "Before writing, I need your yes:" in html
+    assert "descreverProposta(p.tool, p.input || {})" in html
     assert html.count("    acoes: {") == 2
 
 
@@ -74,7 +77,7 @@ def test_codigos_de_regra_tem_legenda_nos_dois_idiomas():
 
 
 def test_versao_no_registro_tem_separador():
-    assert '<span class="versao"> · ' in html
+    assert "` · rules ${d.rules_version}`" in html
 
 
 def test_outros_projetos_leva_as_demonstracoes():
@@ -220,7 +223,75 @@ def test_imagem_de_compartilhamento_usa_o_logo_novo():
 
 def test_captura_aceita_outro_endereco_e_nao_le_o_custo():
     assert (
-        'os.environ.get("AURORA_URL", "https://aurora.pgdev.com.br/?lang=pt")'
+        'os.environ.get("AURORA_URL", "https://aurora.gomio.com.br/?lang=pt")'
         in captura
     )
     assert "#gasto" not in captura
+
+
+# -- redesenho de 27/11: marca, agenda, conversa e parte técnica ------------------
+
+
+def test_tema_claro_por_padrao_e_escuro_pelo_sistema():
+    assert ":root{\n    --fundo:#f4f2ed;" in html
+    assert '@media (prefers-color-scheme:dark){:root:not([data-tema="claro"]){' in html
+    assert ':root[data-tema="escuro"]{' in html
+
+
+def test_sem_rotulo_mono_em_caixa_alta_nem_travessao():
+    assert "text-transform:uppercase" not in html
+    assert "—" not in html and "–" not in html
+
+
+def test_demo_fica_fora_da_busca():
+    assert '<meta name="robots" content="noindex">' in head
+
+
+def test_api_do_erp_e_derrubar_ficam_na_parte_tecnica_do_rodape():
+    tecnico = html.index('<details class="tecnico"')
+    assert "navErp" not in html and "API do ERP" not in html
+    assert html.index("https://aurora-erp.gomio.com.br/docs") > tecnico
+    assert html.index('id="chaos"') > tecnico
+    assert html.index("https://aurora.gomio.com.br/mcp") > tecnico
+    assert html.index("github.com/DevPedroGomes/clinica-aurora") > tecnico
+
+
+def test_agenda_chega_renderizada_com_a_pagina():
+    marcador = '<script id="estado-inicial" type="application/json">null</script>'
+    assert html.count(marcador) == 1
+    assert "carregando…" not in html and "loading…" not in html
+    assert "if (inicial) aplicarEstado(inicial, false);" in html
+
+
+def test_roteiro_em_tres_passos_nos_dois_idiomas():
+    assert html.count("    passos: [") == 2
+    for passo in (
+        "Peça uma remarcação",
+        "Peça o que a regra não deixa",
+        "Simule o sistema fora do ar",
+        "Ask to reschedule",
+        "Ask for what the rules forbid",
+        "Take the system down",
+    ):
+        assert passo in html, passo
+    # Os exemplos de controle de qualidade saíram dos botões; o comportamento fica.
+    assert "Escreva um poema" not in html and "¿Qué hay en la agenda?" not in html
+
+
+def test_proposta_tem_respostas_rapidas_nos_dois_idiomas():
+    assert 'remarcar: "Sim, pode remarcar"' in html
+    assert 'remarcar: "Yes, reschedule it"' in html
+    assert 'nao: "Não"' in html and 'nao: "No"' in html
+
+
+def test_horario_remarcado_desliza_so_com_transform():
+    assert "el.animate([{ transform: `translateY(" in html
+    assert "prefers-reduced-motion: reduce" in html
+
+
+def test_teto_por_ip_tem_recado_proprio():
+    assert 'motivo === "teto_ip" ? t().tetoIp : t().muitas' in html
+
+
+def test_qualificador_e_o_proximo_passo():
+    assert 'href="https://gomio.com.br/qualificar?oferta=operacoes"' in html
