@@ -59,6 +59,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "agent"))
 from mcp.server.fastmcp import Context, FastMCP  # noqa: E402
 from mcp.server.transport_security import TransportSecuritySettings  # noqa: E402
 
+from starlette.requests import Request  # noqa: E402
+from starlette.responses import JSONResponse  # noqa: E402
+
 import src.tools.agenda  # noqa: F401,E402  — o import popula o REGISTRY
 from src.adapters.erp import ErpAdapter  # noqa: E402
 from src.policy.engine import PolicyEngine  # noqa: E402
@@ -483,6 +486,12 @@ async def ler_log_de_decisao(ctx: Context) -> dict[str, Any]:
             for e in sessao.ctx.audit
         ],
     }
+
+
+@servidor.custom_route("/health", methods=["GET"])
+async def health(_: Request) -> JSONResponse:
+    """Sinal de vida fora do `/mcp`, para o healthcheck nao abrir sessao."""
+    return JSONResponse({"ok": True})
 
 
 # O Starlette que o Traefik serve. `stateless_http` fica DESLIGADO de proposito:
